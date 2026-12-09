@@ -66,11 +66,11 @@ def isPartitionAt (branchA branchB : Nat → Bool) (x : Nat) : Bool :=
 
 namespace RecyclingSubsidy_REGA_32_2018_Art12
 /-
-  法條錨點：第 32/2018 號行政法規《環保與節能基金資助規章》第 12 條（原刊 BO I, 2018-11-19, p. 4）
-  - 中文第1款（一次付清）：「批給金額不超過澳門幣二十萬元」 (`amount ≤ 200000`)
-  - 中文第2款（分三期支付）：「批給金額達澳門幣二十萬元或以上」 (`amount ≥ 200000`)
-  - 葡文 n.º 1 (pagamento único): *montante atribuído inferior a 200 000 patacas* (`amount < 200000`)
-  - 葡文 n.º 2 (três prestações): *montante igual ou superior a 200 000 patacas* (`amount ≥ 200000`)
+  法條錨點：第 32/2018 號行政法規《回收業設備及車輛資助計劃》第 12 條（原刊 BO I, 2018-11-19）
+  - 中文第1款（一次性發放資助）：「如獲批給的資助金額不超過澳門幣二十萬元」 (`amount ≤ 200000`)
+  - 中文第2款（分三期發放資助）：「如獲批給的資助金額達澳門幣二十萬元」 (`amount ≥ 200000`)
+  - 葡文 n.º 1 (de uma só vez): *«Quando o valor do apoio financeiro concedido seja inferior a 200 000 patacas»* (`amount < 200000`)
+  - 葡文 n.º 2 (três prestações): *«Quando o valor do apoio financeiro concedido seja igual ou superior a 200 000 patacas»* (`amount ≥ 200000`)
 -/
 def zhLumpSum (mop : Nat) : Bool := decide (mop ≤ 200000)
 def zhThreeInstallments (mop : Nat) : Bool := decide (mop ≥ 200000)
@@ -113,8 +113,8 @@ end RecyclingSubsidy_REGA_32_2018_Art12
 namespace TalentStampDuty_LEI_7_2023_Art31
 /-
   法條錨點：第 7/2023 號法律《人才引進法律制度》第 31 條第 3 款（原刊 BO I, 2023-05-29, p. 1205）
-  - 中文：「自獲得優惠之日起計不超過五年」 (`signedDaysFrom5thAnniv ≤ 0`)
-  - 葡文：*inferior a cinco anos a contar da data da obtenção do benefício* (`signedDaysFrom5thAnniv < 0`)
+  - 中文：「按該條第三款（一）項的規定給予豁免之日起計至稅務優惠終止之日不超過五年」 (`signedDaysFrom5thAnniv ≤ 0`)
+  - 葡文：*«se o prazo que decorre entre a data da isenção concedida nos termos da alínea 1) do n.º 3 daquele artigo e a da cessação dos benefícios fiscais for inferior a cinco anos»* (`signedDaysFrom5thAnniv < 0`)
 -/
 def zhClawback (permitRevoked otherGround : Bool) (signedDays : Int) : Bool :=
   otherGround || (permitRevoked && evalThreshold .le signedDays 0)

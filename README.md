@@ -47,7 +47,7 @@ All counts are produced deterministically by [`tools/generate.py`](tools/generat
 1. **Biconditional Witness Soundness & Completeness (`↔`)**: In `lean-canadian-law`, witness-indexed lookup (`ls.get? idx == some target`) only proves valid lookups; an incorrect index from the Python generator can trick Lean into "proving" a false fault. [`MoLaw/Basic.lean`](MoLaw/Basic.lean) proves `resolvesBucketed_iff_inBuckets` (`↔`) and bijective coordinate encoding `decode_encode_coord`, making generator-fabricated false passes **and** false faults logically impossible.
 2. **Paragraph-Level & Relative Citation Bounds (`上款` / `n.º anterior`)**: Checks civil-law `條 + 款` targets and detects out-of-bounds `上款` / `número anterior` in Paragraph 1 (hierarchy-word misdesignations `層級詞錯稱`).
 3. **Kernel-Proved Bilingual & Duplicate Audits ($O(N \log N)$ Tail-Recursive)**: Where `lean-canadian-law` ran duplicates and English/French divergence in unverified Python scripts, `MoLaw` proves `duplicateArticles`, `bilingualArticleDiff`, and `bilingualInternalRefDiff` directly inside the Lean 4 kernel (`by decide`), plus three-level semantic & systemic-interpretation theorems in [`MoLaw/Bilingual.lean`](MoLaw/Bilingual.lean).
-4. **Temporal Norm Lifecycle (`Status`)**: [`MoLaw/Lifecycle.lean`](MoLaw/Lifecycle.lean) formalizes event-sourced statutory validity and proves Macau Civil Code Art. 1(4) non-revival (`non_revival_irreversible`: repealing a repealing law never revives the original law) across arbitrary amendment histories.
+4. **Temporal Norm Lifecycle (`Status`)**: [`MoLaw/Lifecycle.lean`](MoLaw/Lifecycle.lean) formalizes event-sourced statutory validity and proves Macau Civil Code Art. 6(4) non-revival (`non_revival_irreversible`: repealing a repealing law never revives the original law) across arbitrary amendment histories.
 
 ---
 
@@ -75,7 +75,7 @@ Following strict legal-informatics attribution ([`docs/DEFECT_TAXONOMY.md`](docs
 - [`MoLaw/Basic.lean`](MoLaw/Basic.lean) — Bijective coordinates, soundness/completeness meta-theorems, $O(N \log N)$ tail-recursive kernel checkers
 - [`MoLaw/Index.lean`](MoLaw/Index.lean) — `3,482`-enactment Macau index (`28 × 128` buckets)
 - [`MoLaw/BasicLaw.lean`](MoLaw/BasicLaw.lean) — Macau Basic Law (`145` articles, Chinese & Portuguese)
-- [`MoLaw/Lifecycle.lean`](MoLaw/Lifecycle.lean) — Temporal validity (`Status`), Civil Code Art. 1(4) non-revival, renvoi cycle unfoundedness
+- [`MoLaw/Lifecycle.lean`](MoLaw/Lifecycle.lean) — Temporal validity (`Status`), Civil Code Art. 6(4) non-revival, renvoi cycle unfoundedness
 - [`MoLaw/Bilingual.lean`](MoLaw/Bilingual.lean) — Algebraic threshold/partition/deontic equivalence (`Eq`) & three-level `Law 26/2024` Art. 4(1)(e) model
 - `Gen/Shard01..76.lean` — Machine-generated statutory definitions and `30,002` shard theorems
 - [`results/`](results/) — Machine-readable JSON counts and TSV fault/taxonomy inventories

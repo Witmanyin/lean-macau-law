@@ -7,9 +7,9 @@ Formalizes the second core function of the Macau computational-law architecture:
 Unlike consolidated common-law snapshots (US Code / Canadian LIMS XML), Macau has no single
 consolidated code: whether a norm is in force at date `t` is a function of the *historical
 event log* under civil-law lifecycle rules:
-1. **Non-Revival (`民法典第1條第4款` / *Código Civil* Art. 1.º, n.º 4)**:
-   *"A revogação de uma lei revogatória não importa o renascimento da lei que esta revogara."*
-   (Repealing a repealing statute does NOT revive the originally repealed statute.)
+1. **Non-Revival (`《民法典》第6條第4款` / *Código Civil* Art. 6.º, n.º 4)**:
+   - zh: *「廢止一法律之法律被廢止時，不引致先前被該法律廢止之法律再生效。」*
+   - pt: *«A revogação da lei revogatória não importa o renascimento da lei que esta revogara.»*
 2. **Deferred & Suspended Commencement**:
    e.g., the 1991 Road Code (*Decreto-Lei n.º 29/91/M*), postponed by `42/91/M`, `61/91/M`,
    and `32/92/M`, then superseded by `16/93/M` without ever entering into force.
@@ -53,7 +53,7 @@ def mature (s : NormState) (t : Date) : NormState :=
   | .pending c => if c ≤ t then .inForce else .pending c
   | other      => other
 
-/-- Single-step state transition under Macau Civil Code Art. 1(4).
+/-- Single-step state transition under Macau Civil Code Art. 6(4).
     Crucially, `.repeal r target _` targeting `r'` has NO effect on a distinct `law` that was
     previously `.repealed r'` — non-repristination is structural! -/
 def step (law : LawId) (s : NormState) (e : Event) : NormState :=
@@ -90,7 +90,7 @@ def replayAux (law : LawId) (t : Date) : NormState → List Event → NormState
 def statusAt (history : List Event) (law : LawId) (t : Date) : NormState :=
   replayAux law t .unenacted history
 
-/-! ## Universal Theorems on Macau Civil Code Art. 1(4) (Non-Revival / 禁止默示復活) -/
+/-! ## Universal Theorems on Macau Civil Code Art. 6(4) (Non-Revival / 禁止默示復活) -/
 
 /-- Predicate asserting an event is NOT an express repristination (`revive`) or re-enactment (`publish`) of `law`. -/
 def noExpressRevival (law : LawId) : Event → Bool
@@ -121,7 +121,7 @@ theorem step_preserves_repealed (law byLaw : LawId) (e : Event)
       simp [noExpressRevival] at hNoRev
       simp [step, mature, hNoRev]
 
-/-- **Theorem (`民法典第1條第4款` Irreversibility of Repeal without Express Repristination)**:
+/-- **Theorem (`《民法典》第6條第4款` Irreversibility of Repeal without Express Repristination)**:
     Once a law enters `.repealed byLaw`, ANY sequence of subsequent events containing no express
     revival/re-publication of `law` — *including repealing `byLaw` itself!* — leaves `law` repealed. -/
 theorem non_revival_irreversible (law : LawId) (t : Date) :
@@ -141,7 +141,7 @@ theorem non_revival_irreversible (law : LawId) (t : Date) :
 /-- **Theorem (Snapshot Fallacy Witness)**:
     A naive static graph solver that treats `active(L) ↔ ¬∃ R, active(R) ∧ repeals(R, L)`
     falsely predicts `L1` is active after `L3` repeals `L2` (which had repealed `L1`).
-    Under Macau Civil Code Art. 1(4) historical replay, `L1` is provably `.repealed "L2"`,
+    Under Macau Civil Code Art. 6(4) historical replay, `L1` is provably `.repealed "L2"`,
     while `L2` is `.repealed "L3"` and `L3` is `.inForce`. -/
 def chainRepealHistory : List Event :=
   [ .publish "L1" 19900101 19900101
