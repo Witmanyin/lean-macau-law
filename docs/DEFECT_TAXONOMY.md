@@ -1,26 +1,35 @@
-# Defect Taxonomy & Attribution Ledger · 缺陷分類學與成因歸屬總表 · Taxonomia de Anomalias
+# Audit results and legal attribution
 
-> **Methodological Rule (Hard Constraint #3)**: Machine-proved structural anomalies must never be lumped together as "legislative errors". Each kernel-verified finding is separated into **(T1) Legislative / Translation Drafting Defects**, **(T2) Post-Amendment Citation Rot**, **(T3) Official HTML / Compilation Artefacts**, and **(T4) Jurisdictional / Historical Frame Boundaries**.
+## Structural screening
 
-| Code | Attribution Category | Count | Representative Verified Macau Exemplars |
-|---|---|---:|---|
-| `T1A_unilateral_or_asymmetric_dangling_ref` | L1/T1 Legislative or Translation Citation Defect | **1,372** | DL 79/92/M Art. 20(3) zh->10(2) vs pt->12(2); DL 50/91/M Art. 5(5) zh->2(2) vs pt->3(2) |
-| `T1B_bilateral_dangling_provision_or_scope` | L1/T1 Bilateral Dangling Target or Cross-Annex Scope | **319** | Industrial Property Code (CODE:97/99/M) Art. 302 -> Art. 236(1) (Art. 236 has no numbered paragraphs) |
-| `T2A_post_amendment_citation_rot_candidate` | L1/T2 Post-Repeal Citation Rot (Consolidated HTML) | **155** | Law 9/2018 Art. 30(2) -> repealed Art. 20(2) (`二**` / `2**`) |
-| `T1C_enactment_type_miscitation` | L1/T1 Enactment-Type Miscitation (Lei vs DL vs REGA) | **23** | Admin. Reg. 46/2021 (pt) citing `Lei n.º 58/90/M` 4 times instead of `Decreto-Lei n.º 58/90/M` |
-| `T1D_unresolved_local_number` | L1/T1 Unresolved Local Enactment Number | **2** | Local-format citations absent from the 3,481 enactment register |
-| `T4A_pre_1976_historical_frame` | T4 Pre-1976 Historical Enactment Boundary | **108** | Law 16/2008 Art. 17 citing `DL 406/1974` (Right of Assembly) |
-| `T4B_portuguese_metropolitan_instrument` | T4 Portuguese Metropolitan Enactment Boundary | **129** | Citations to sovereign Portuguese Acts/Decree-Laws without `/M` (e.g. `LEI 112/1991`, `DL 357/1993`) |
-| `T1E_bilateral_hierarchy_word_defect` | L1/T1 Bilateral Hierarchy-Word Misdesignation | **49** | Law 27/2024 (ns10) Art. 54(1) citing `上款` / `no número anterior` in Paragraph 1 |
-| `T1F_unilateral_bilingual_hierarchy_defect` | L1/T1 Unilateral Bilingual Hierarchy-Word Defect | **12** | Commercial Code Art. 811(1) zh `上款` vs pt `artigo anterior`; Law 26/2024 (ns2) Art. 4(1)(e) & (ns4) Art. 2 |
-| `T1G_pre1999_relative_reference_anomaly` | L1/T1-T3 Pre-1999 Relative Reference Anomaly | **125** | Historical pre-1999 decrees citing `上款`/`número anterior` at paragraph 1 or sole paragraph |
-| `T1H_distinct_target_article_divergence` | L1/Eq Bilingual Distinct-Article Citation Conflict | **383** | Civil Procedure Code Art. 986(3) zh->982(2) vs pt->981(2); DL 53/89/M Art. 24 zh->5 vs pt->15 |
-| `T3A_granularity_or_clause_split_asymmetry` | T3 Citation Granularity or Clause-Split Asymmetry | **584** | One language cites `Art. X, par. Y` while the other cites `Art. X` or splits sentences differently |
-| `T1I_mutual_article_numbering_divergence` | L1/T1-T3 Mutual Article Numbering Divergence | **35** | Enactments with mutually non-overlapping article keys across Chinese and Portuguese HTML |
-| `T3B_one_sided_html_heading_or_annex_omission` | T3 Official Gazette HTML Missing Heading / Annex Asymmetry | **175** | Civil Code (CODE:39/99/M) Chinese HTML missing headings for Arts. 851 & 1399 (merged into 850 & 1398) |
-| `T1J_duplicate_article_designations` | L1/T1-T3 Duplicate Article Designations in Same Context | **401** | Civil Procedure Code Art. 652; Law 17/2001 Art. 11 |
+The six public inventories use the units below. A missing heading can affect several inventories. Each table describes the encoded snapshot; a historical or current legal defect requires a separately cited review.
 
-## Enactment-Type Miscitations (`T1C`, Automatically Cross-Matched Against the 3,481 Index)
+| Inventory | Rows | Unit |
+|---|---:|---|
+| faults-internal | 1,707 | language/site/target record |
+| faults-external | 302 | language/site/target record |
+| faults-duplicates | 372 | language/duplicate article coordinate |
+| faults-relative | 187 | language/site/fault-kind record |
+| bilingual-article-divergences | 147 | instrument with article-set differences |
+| bilingual-citation-divergences | 970 | instrument with citation-set differences |
 
-Total verified occurrences where an enactment cites a number/year that exists in Macau law under a **different statutory instrument type** (`Lei` vs `Decreto-Lei` vs `Regulamento Administrativo`): **23** (full table: [`results/classified-external-miscitations.tsv`](../results/classified-external-miscitations.tsv)).
+The Chinese and Portuguese lists give different target-article sets at **210 matching encoded source coordinates** in **152 instruments**. The comparison keeps the full targets on both sides, including shared references. The identity of each starting provision and target still needs checking against the bilingual publication, especially in republished instruments. One-sided extractions and different paragraph granularity are shown separately. [Site-level results](../results/classified-bilingual-citation-sites.tsv)
 
+Internal and relative references are grouped by originating instrument, location and target or reference kind. Two nonempty language records establish that both instruments have at least one encoded article. They do not establish that the particular clause exists in both. Records with an unavailable counterpart are marked separately, as are unmatched signals where the counterpart contains only headings or an OCR excerpt. [Internal references](../results/classified-internal-sites.tsv) · [Relative references](../results/classified-relative-sites.tsv) · [Counts and units](../results/taxonomy-summary.tsv)
+
+## Source review of enactment-type alerts
+
+All 23 rows formerly reported as type miscitations in commit `40d0862` were checked. Fifteen cite Portuguese statutes correctly. Two reflect tokenization of a compound Portuguese name. Four come from a printed spelling error in the same compound. The remaining **2** rows are source-supported historical Chinese instrument-type mismatches.
+
+- Decree-Law 78/85/M, article 51(5). The Chinese print calls 94/84/M a law, while the Portuguese print identifies the decree-law. [Chinese print, p. 2099](https://images.bo.dsaj.gov.mo/bo/i/85/32/dl-78-85.pdf#page=23) · [Portuguese print, p. 2086](https://images.bo.dsaj.gov.mo/bo/i/85/32/dl-78-85.pdf#page=10) · [Target decree-law](https://bo.dsaj.gov.mo/bo/i/84/35/declei94.asp)
+- Decree-Law 42/84/M, annex table, note (1). The separately printed Chinese translation calls 14/84/M a law. The baseline assigned the footnote to article 36. [Chinese print, p. 1444](https://images.bo.dsaj.gov.mo/bo/i/84/20/dl-42-84-cn.pdf#page=4) · [Target decree-law](https://bo.dsaj.gov.mo/bo/i/84/11/declei14.asp)
+
+These two observations concern the law's designation. Their effects on individual decisions remain unestablished. Current unresolved external targets remain leads unless linked to source evidence. The prior 23-row review can be reconstructed even if the current parser no longer emits a given alert. For four references in Decree-Law 85/89/M, the reviewed editorial note follows article 9(6). The evidence retains the previous parser's article 5(6) coordinate and records the corrected coordinate used to link current occurrences. [All 23 baseline rows and official sources](../evidence/enactment-type-review.tsv) · [Current external occurrences](../results/classified-external-refs.tsv)
+
+## Changes over time
+
+Law 27/2024, Annex III, item 48(1), corrected the reference in article 302 of the Industrial Property Regime with effect from 7 January 2025. The wording in the older snapshot is evidence of a previously corrected reference. [Official amending law](https://bo.dsaj.gov.mo/bo/i/2025/01/lei27.asp?printer=1) · [Official concordance, p. 90](https://www.dsaj.gov.mo/other/pre-leg/docs/lei-27-2024_Ref_Anexo_III_pt.pdf#page=90)
+
+Article 30(2) of Law 9/2018 preserves employment-related rights linked to earlier appointments. Law 1/2026 expressly repealed the cited article 20(2) from 1 June 2026. A transition clause can continue to refer to an earlier appointment after its legal basis is repealed. Only a documented target and effective date support this historical classification. The retained filename `classified-citation-rot.tsv` records a reference to a repealed subdivision and gives its legal context. [Express repeal and commencement](https://bo.dsaj.gov.mo/bo/i/2026/08/lei01_cn.asp) · [Version evidence and source locations](../evidence/reference-history.tsv)
+
+Rebuild these tables from the published inventories with `python3 -B tools/classify_taxonomy.py`. Add `--check` to compare every generated classification table and this document byte for byte.

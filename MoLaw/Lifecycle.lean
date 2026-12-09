@@ -1,20 +1,13 @@
 /-!
-# MoLaw.Lifecycle: Temporal Norm Validity (`Status`) & Renvoi Cycle Unfoundedness
+# Temporal validity and legislative references
 
-Formalizes the second core function of the Macau computational-law architecture:
-`Status : Prov × Date → NormState`
+The event-replay model encodes non-revival after repeal (Macau Civil Code,
+Article 6(4)) and the successive commencement provisions for the 1991 Road
+Code. Dates are ordered YYYYMMDD labels for calendar dates supplied by the
+researcher. The Road Code example distinguishes two readings of the timing
+of Decree-Law 32/92/M. See `docs/LEGAL_MODELS.md` for dates and sources.
 
-Unlike consolidated common-law snapshots (US Code / Canadian LIMS XML), Macau has no single
-consolidated code: whether a norm is in force at date `t` is a function of the *historical
-event log* under civil-law lifecycle rules:
-1. **Non-Revival (`《民法典》第6條第4款` / *Código Civil* Art. 6.º, n.º 4)**:
-   - zh: *「廢止一法律之法律被廢止時，不引致先前被該法律廢止之法律再生效。」*
-   - pt: *«A revogação da lei revogatória não importa o renascimento da lei que esta revogara.»*
-2. **Deferred & Suspended Commencement**:
-   e.g., the 1991 Road Code (*Decreto-Lei n.º 29/91/M*), postponed by `42/91/M`, `61/91/M`,
-   and `32/92/M`, then superseded by `16/93/M` without ever entering into force.
-3. **Dynamic Renvoi (`準用` / *remissão*) Well-Foundedness**:
-   Proves that a cycle in the `準用` relation admits no inductive depth measure.
+A separate relation models optional legislative references with terminal nodes.
 -/
 
 namespace MoLaw.Lifecycle
@@ -155,39 +148,81 @@ theorem chain_repeal_non_revival :
     statusAt chainRepealHistory "L2" 20261209 = .repealed "L3" ∧
     statusAt chainRepealHistory "L3" 20261209 = .inForce := by decide
 
-/-- **Real Macau Witness — 1991 Road Code (`DL 29/91/M`) Never Entered into Force**:
-    Published 1991-04-22 (initial commencement 1991-10-01), postponed by `DL 42/91/M`,
-    `DL 61/91/M`, and `DL 32/92/M`, then repealed & replaced by `DL 16/93/M` on 1993-04-26
-    (effective 1993-06-01). Thus its bilingual internal-citation discrepancy (Art. 109(i):
-    Chinese citing Art. 101(4) vs Portuguese citing Art. 101(2)) was never `.inForce` at any sample date! -/
-def roadCode1991History : List Event :=
-  [ .publish  "DL:29/91/M" 19910422 19911001
-  , .postpone "DL:29/91/M" 19910715 19920101  -- DL 42/91/M
-  , .postpone "DL:29/91/M" 19911230 19920701  -- DL 61/91/M
-  , .suspend  "DL:29/91/M" 19920629           -- DL 32/92/M suspends commencement
-  , .publish  "DL:16/93/M" 19930426 19930601
+/-- Decree-Law 32/92/M suspended commencement until revision. It was published
+    on 29 June 1992, with no express commencement date of its own. -/
+inductive SuspensionTiming where
+  | onPublication
+  | defaultFifthDay
+  deriving DecidableEq, Repr
+
+def suspensionDate : SuspensionTiming → Date
+  | .onPublication => 19920629
+  | .defaultFifthDay => 19920704
+
+/-- For postponements the event date is the amending decree's effective date.
+    The original 90-day term runs from publication on 22 April 1991; its
+    nominal 90th day was 21 July 1991. The first extension preceded it. -/
+def roadCode1991History (timing : SuspensionTiming) : List Event :=
+  [ .publish  "DL:29/91/M" 19910422 19910721
+  , .postpone "DL:29/91/M" 19910720 19920101  -- 42/91/M, published 15 July
+  , .postpone "DL:29/91/M" 19911228 19920701  -- 61/91/M, published 23 December
+  , .suspend  "DL:29/91/M" (suspensionDate timing)
+  , .publish  "DL:16/93/M" 19930428 19930601
   , .repeal   "DL:16/93/M" "DL:29/91/M" 19930601 ]
 
-theorem road_code_1991_never_active_on_milestones :
-    statusAt roadCode1991History "DL:29/91/M" 19910901 ≠ .inForce ∧
-    statusAt roadCode1991History "DL:29/91/M" 19911101 ≠ .inForce ∧
-    statusAt roadCode1991History "DL:29/91/M" 19920301 ≠ .inForce ∧
-    statusAt roadCode1991History "DL:29/91/M" 19920801 = .suspended ∧
-    statusAt roadCode1991History "DL:29/91/M" 19930602 = .repealed "DL:16/93/M" ∧
-    statusAt roadCode1991History "DL:16/93/M" 19930602 = .inForce := by decide
+/-- Status at every date, including before publication and after repeal. -/
+theorem road_code_active_dates (timing : SuspensionTiming) (t : Date) :
+    statusAt (roadCode1991History timing) "DL:29/91/M" t = .inForce ↔
+    timing = .defaultFifthDay ∧ 19920701 ≤ t ∧ t < 19920704 := by
+  unfold Date at t
+  cases timing <;>
+    simp [statusAt, roadCode1991History, suspensionDate, replayAux, step, mature, eventDate] <;>
+    repeat' split <;> (try simp_all [Date]) <;> (try omega)
 
-/-! ## Renvoi (`準用`) Cycle Unfoundedness -/
+/-- On 27 April 1993 the replacement had not yet been published. Its repeal of
+    the 1991 Code and its own commencement both took effect on 1 June. -/
+theorem road_code_replacement_dates (timing : SuspensionTiming) :
+    let history := roadCode1991History timing
+    statusAt history "DL:29/91/M" 19930427 = .suspended ∧
+    statusAt history "DL:16/93/M" 19930427 = .unenacted ∧
+    statusAt history "DL:16/93/M" 19930428 = .pending 19930601 ∧
+    statusAt history "DL:29/91/M" 19930531 = .suspended ∧
+    statusAt history "DL:16/93/M" 19930531 = .pending 19930601 ∧
+    statusAt history "DL:29/91/M" 19930601 = .repealed "DL:16/93/M" ∧
+    statusAt history "DL:16/93/M" 19930601 = .inForce := by
+  cases timing <;> decide
 
-/-- If `renvoi : α → α` represents a mandatory total `準用` chain and admits a strict decrease
-    measure `rank : α → Nat` (required for well-founded norm resolution), no 2-cycle or self-loop can exist. -/
+/-! ## Legislative references with terminal provisions -/
+
+/-- A natural-number rank that decreases along each actual edge excludes a
+    two-edge cycle. Terminal provisions have no outgoing edge. -/
 theorem renvoi_no_well_founded_two_cycle {α : Type}
-    (renvoi : α → α) (rank : α → Nat)
-    (hStrict : ∀ x, rank (renvoi x) < rank x) :
-    ¬ ∃ x, renvoi (renvoi x) = x := by
-  intro ⟨x, hCycle⟩
-  have h1 : rank (renvoi x) < rank x := hStrict x
-  have h2 : rank (renvoi (renvoi x)) < rank (renvoi x) := hStrict (renvoi x)
-  rw [hCycle] at h2
-  omega
+    (refersTo : α → α → Prop) (rank : α → Nat)
+    (hStrict : ∀ x y, refersTo x y → rank y < rank x) :
+    ¬ ∃ x y, refersTo x y ∧ refersTo y x := by
+  rintro ⟨x, y, hxy, hyx⟩
+  exact Nat.lt_asymm (hStrict x y hxy) (hStrict y x hyx)
+
+def predecessorEdge (x y : Nat) : Prop := x = y + 1
+
+/-- The hypotheses hold for the nonempty chain 2 → 1 → 0 with rank = node
+    number, and node 0 has no successor. -/
+theorem terminating_renvoi_chain :
+    predecessorEdge 2 1 ∧ predecessorEdge 1 0 ∧ (∀ y, ¬ predecessorEdge 0 y) ∧
+    (∀ x y, predecessorEdge x y → y < x) ∧
+    ¬ ∃ x y, predecessorEdge x y ∧ predecessorEdge y x := by
+  have decreases : ∀ x y, predecessorEdge x y → y < x := by
+    intro x y h
+    simp [predecessorEdge] at h
+    omega
+  exact ⟨rfl, rfl, by simp [predecessorEdge], decreases,
+    renvoi_no_well_founded_two_cycle predecessorEdge id decreases⟩
+
+/-- A reciprocal pair of distinct provisions cannot carry such a rank. -/
+theorem reciprocal_renvoi_has_no_rank :
+    ¬ ∃ rank : Bool → Nat, ∀ x y, x ≠ y → rank y < rank x := by
+  rintro ⟨rank, decreases⟩
+  exact renvoi_no_well_founded_two_cycle (· ≠ ·) rank decreases
+    ⟨true, false, by decide, by decide⟩
 
 end MoLaw.Lifecycle

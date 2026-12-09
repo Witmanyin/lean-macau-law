@@ -4,9 +4,9 @@
 Formalizes the third core function of the Macau computational-law architecture:
 `Eq : Norm_zh × Norm_pt → Prop`
 
-Under Decree-Law No. 101/99/M Art. 5 and Basic Law Art. 9, both Chinese and Portuguese
-texts have equal official dignity (`同等官方地位`). Where `lean-canadian-law` stops at structural
-section-count comparison, `MoLaw.Bilingual` provides reusable algebraic types and proves:
+Decree-Law 101/99/M, Article 1(2), gives the official languages equal dignity.
+Article 5 presumes equal meaning and scope and provides a rule for interpreting
+discrepancies. These theorems establish consequences of specified readings:
 1. **Generic Boundary Divergence Theorem**: Exact necessary-and-sufficient locus where
    inclusive (`≤` / `≥`, e.g. `不超過` / `以上`) and strict (`<` / `>`, e.g. `inferior a` / `mais de`)
    statutory thresholds diverge.
@@ -20,7 +20,8 @@ section-count comparison, `MoLaw.Bilingual` provides reusable algebraic types an
    *Código de Processo Civil* Art. 1281(2), proving both the exact local counterexample and
    when an independent mandatory norm restores observational equivalence.
 4. **Statutory Notch / Cliff Quantification**:
-   Proves exact MOP 100,000 cliff on the 5th anniversary in Talent Law No. 7/2023 Art. 31(3).
+   The literal readings of Talent Law No. 7/2023 Art. 31(3) differ by the exempted amount
+   for eligible terminations on the fifth anniversary.
 -/
 
 namespace MoLaw.Bilingual
@@ -116,33 +117,71 @@ namespace TalentStampDuty_LEI_7_2023_Art31
   - 中文：「按該條第三款（一）項的規定給予豁免之日起計至稅務優惠終止之日不超過五年」 (`signedDaysFrom5thAnniv ≤ 0`)
   - 葡文：*«se o prazo que decorre entre a data da isenção concedida nos termos da alínea 1) do n.º 3 daquele artigo e a da cessação dos benefícios fiscais for inferior a cinco anos»* (`signedDaysFrom5thAnniv < 0`)
 -/
-def zhClawback (permitRevoked otherGround : Bool) (signedDays : Int) : Bool :=
-  otherGround || (permitRevoked && evalThreshold .le signedDays 0)
+/-- Facts for recovery of the Article 27(3)(1) stamp-duty exemption. The first three
+    fields record effective termination events under Article 31(2) or (5). The last
+    two record independently established recovery grounds under paragraphs 4 and 6. -/
+structure StampDutyFacts where
+  reviewTerminatedBenefit : Bool := false
+  expiredWithoutRenewal : Bool := false
+  permitRevoked : Bool := false
+  propertyTransferredOrRepurposedWithinPeriod : Bool := false
+  unlawfulBenefitTerminated : Bool := false
+  deriving DecidableEq, Repr
 
-def ptClawback (permitRevoked otherGround : Bool) (signedDays : Int) : Bool :=
-  otherGround || (permitRevoked && evalThreshold .lt signedDays 0)
+def benefitCeased (f : StampDutyFacts) : Bool :=
+  f.reviewTerminatedBenefit || f.expiredWithoutRenewal || f.permitRevoked ||
+    f.unlawfulBenefitTerminated
+
+def independentRecovery (f : StampDutyFacts) : Bool :=
+  f.propertyTransferredOrRepurposedWithinPeriod || f.unlawfulBenefitTerminated
+
+/-- Signed calendar days from the fifth anniversary to termination of the benefit.
+    A negative value places termination before the anniversary. -/
+def zhClawback (f : StampDutyFacts) (signedDays : Int) : Bool :=
+  independentRecovery f || (benefitCeased f && evalThreshold .le signedDays 0)
+
+def ptClawback (f : StampDutyFacts) (signedDays : Int) : Bool :=
+  independentRecovery f || (benefitCeased f && evalThreshold .lt signedDays 0)
 
 def taxRepayment (clawback : Bool) (exemptedMop : Nat) : Nat :=
   if clawback then exemptedMop else 0
 
-/-- Exact divergence theorem derived via `upper_boundary_iff`. -/
-theorem clawback_diverges_iff (permitRevoked otherGround : Bool) (signedDays : Int) :
-    (zhClawback permitRevoked otherGround signedDays ≠
-     ptClawback permitRevoked otherGround signedDays) ↔
-    (permitRevoked = true ∧ otherGround = false ∧ signedDays = 0) := by
-  cases permitRevoked <;> cases otherGround <;> simp [zhClawback, ptClawback, evalThreshold] <;> omega
+theorem clawback_diverges_iff (f : StampDutyFacts) (signedDays : Int) :
+    (zhClawback f signedDays ≠ ptClawback f signedDays) ↔
+    (benefitCeased f = true ∧ independentRecovery f = false ∧ signedDays = 0) := by
+  cases hc : benefitCeased f <;> cases hi : independentRecovery f <;>
+    simp [zhClawback, ptClawback, hc, hi, evalThreshold] <;> omega
 
-/-- On the exact 5th anniversary (`signedDays = 0`), a MOP 100,000 stamp-duty exemption suffers a
-    MOP 100,000 bilingual cliff (`zh = 100,000` owed vs `pt = 0` owed). -/
-theorem fifth_anniversary_cliff (exemptedMop : Nat) (hPos : 0 < exemptedMop) :
-    taxRepayment (zhClawback true false 0) exemptedMop = exemptedMop ∧
-    taxRepayment (ptClawback true false 0) exemptedMop = 0 ∧
-    taxRepayment (ptClawback true false 0) exemptedMop <
-      taxRepayment (zhClawback true false 0) exemptedMop := by
-  have hzh : zhClawback true false 0 = true := by decide
-  have hpt : ptClawback true false 0 = false := by decide
-  rw [hzh, hpt]
-  simp [taxRepayment, hPos]
+/-- The gap is the positive amount actually exempted, in the literal readings modeled here. -/
+theorem fifth_anniversary_cliff (f : StampDutyFacts)
+    (hc : benefitCeased f = true) (hi : independentRecovery f = false)
+    (exemptedMop : Nat) (hPos : 0 < exemptedMop) :
+    taxRepayment (zhClawback f 0) exemptedMop = exemptedMop ∧
+    taxRepayment (ptClawback f 0) exemptedMop = 0 ∧
+    taxRepayment (ptClawback f 0) exemptedMop < taxRepayment (zhClawback f 0) exemptedMop := by
+  simp [zhClawback, ptClawback, taxRepayment, evalThreshold, hc, hi, hPos]
+
+theorem nonrenewal_on_anniversary :
+    taxRepayment (zhClawback { expiredWithoutRenewal := true } 0) 100000 = 100000 ∧
+    taxRepayment (ptClawback { expiredWithoutRenewal := true } 0) 100000 = 0 := by decide
+
+theorem review_termination_without_revocation :
+    zhClawback { reviewTerminatedBenefit := true } 0 = true ∧
+    ptClawback { reviewTerminatedBenefit := true } 0 = false := by decide
+
+theorem neighboring_days_on_revocation :
+    let f : StampDutyFacts := { permitRevoked := true }
+    zhClawback f (-1) = true ∧ ptClawback f (-1) = true ∧
+      zhClawback f 1 = false ∧ ptClawback f 1 = false := by decide
+
+theorem no_termination_or_independent_ground (days : Int) :
+    zhClawback {} days = false ∧ ptClawback {} days = false := by
+  simp [zhClawback, ptClawback, independentRecovery, benefitCeased]
+
+theorem independent_grounds_suffice (f : StampDutyFacts) (days : Int)
+    (h : f.propertyTransferredOrRepurposedWithinPeriod = true ∨ f.unlawfulBenefitTerminated = true) :
+    zhClawback f days = true ∧ ptClawback f days = true := by
+  rcases h with h | h <;> simp [zhClawback, ptClawback, independentRecovery, h]
 
 end TalentStampDuty_LEI_7_2023_Art31
 
@@ -201,12 +240,12 @@ theorem deontic_obligatory_vs_permitted_iff (independentDuty performed : Bool) :
 namespace IndustrialTax_LEI_26_2024_NS2_Art4
 /-
   法條錨點：第 26/2024 號法律重刊第 1/86/M 號法律《稅務鼓勵法律》（`ns2`）第 4 條第 1 款 d)、e) 項及第 4 款
-  - 中文第 1 款 d) 項：有償移轉專用於工業活動的不動產，印花稅減輕 50%。
+  - 中文第 1 款 d) 項：移轉專用於有關工業活動的不動產，印花稅減輕 50%。
   - 中文第 1 款 e) 項：「以無償方式移轉上款所指不動產而生的印花稅減輕百分之五十。」
       * 缺陷 A（層級詞錯稱）：身處第 1 款 (`par = 1`) 卻引用「上款」(`par - 1`)，結構解析為 `none`。
-      * 缺陷 B（中葡要件分歧）：若將「上款」勘誤為「上項 d)」，中文要求 `exclusivelyIndustrial = true`；
+      * 缺陷 B（中葡要件分歧）：若將「上款」解作「上項 d)」，中文要求 `exclusivelyIndustrial = true`；
         而葡文 e) 項原文為 *«Redução a cinquenta por cento do imposto do selo relativo às transmissões
-        de imóveis a título gratuito»*，字面漏掉了「專用於工業活動」限定詞。
+        de imóveis a título gratuito»*，未明寫相同的專用條件。
   - 第 4 款（體系收斂條件）：受移轉人須在批示訂定期間內維持同一業務 (`maintainsSameActivity`)，方獲給予第 1 款 e) 項鼓勵。
 -/
 
@@ -264,10 +303,9 @@ def zhSystemicEligible (f : TransferFacts) : Bool :=
 def ptSystemicEligible (f : TransferFacts) : Bool :=
   ptClause1LiteralEligible f && f.maintainsSameActivity
 
-/-- **Level 3 Theorem (Systemic Convergence under Art. 4(4))**:
-    Under the domain invariant that maintaining the same industrial activity on the transferred
-    establishment requires industrial use (`maintainsSameActivity = true → exclusivelyIndustrial = true`),
-    incorporating Art. 4(4) eliminates the Clause-1 gap and makes Chinese and Portuguese **identical**! -/
+/-- Paragraph 4 tests whether the transferee maintains the same activity. The following
+    implication between activity and exclusive use of the property is an additional
+    interpretive hypothesis. The theorem makes its dependence on that premise explicit. -/
 theorem art4_4_restores_equivalence (f : TransferFacts)
     (hDomain : f.maintainsSameActivity = true → f.exclusivelyIndustrial = true) :
     zhSystemicEligible f = ptSystemicEligible f := by
@@ -279,6 +317,12 @@ theorem art4_4_restores_equivalence (f : TransferFacts)
       have hInd : ind = true := hDomain rfl
       subst hInd
       simp
+
+/-- A mixed-use property can be represented in the model while the transferee
+    continues the same activity. This distinguishes the additional hypothesis. -/
+theorem maintained_activity_without_exclusive_use :
+    let f : TransferFacts := ⟨true, false, true, 200000⟩
+    zhSystemicEligible f = false ∧ ptSystemicEligible f = true := by decide
 
 end IndustrialTax_LEI_26_2024_NS2_Art4
 

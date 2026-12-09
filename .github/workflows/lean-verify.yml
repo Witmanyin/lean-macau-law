@@ -1,33 +1,67 @@
 name: Lean 4 Kernel Verification
-
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
-    branches: [ main ]
+    branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  verify-lean-kernel:
-    name: Verify MoLaw & All Statutory Shards (Lean v4.12.0)
+  reproduce:
+    name: Reproduce all public results
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - run: python -B -m unittest discover -s tests
+      - run: python -B tools/verify_repo.py
 
-      - name: Install elan & pinned Lean 4.12.0 toolchain
+  shards:
+    name: Kernel-check shard group ${{ matrix.group }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-lean
+      - name: Build core and assigned shards sequentially
+        env:
+          GROUP: ${{ matrix.group }}
         run: |
-          curl https://elan.lean-lang.org/elan-init.sh -sSf | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> $GITHUB_PATH
-          $HOME/.elan/bin/elan toolchain install "$(cat lean-toolchain)"
+          lake build MoLaw
+          files=(Gen/Shard*.lean)
+          for ((i=GROUP; i<${#files[@]}; i+=8)); do
+            name=$(basename "${files[i]}" .lean)
+            lake build "Gen.$name"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checked-shards-${{ matrix.group }}
+          path: .lake/build/lib/Gen/*.olean
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Run zero-sorry & table reconciliation pre-check
-        run: python3 -B tools/verify_repo.py
-
-      - name: Build MoLaw core & check all statutory shards sequentially
-        run: bash tools/build-all.sh
+  verify-lean-kernel:
+    name: Verify the complete Lean import graph
+    needs: [shards, reproduce]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup-lean
+      - run: lake build MoLaw
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: checked-shards-*
+          merge-multiple: true
+          path: .lake/build/lib/Gen
+      - name: Check umbrella imports against this run's compiled modules
+        run: lake env lean -DwarningAsError=true Gen.lean

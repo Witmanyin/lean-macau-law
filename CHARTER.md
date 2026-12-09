@@ -1,16 +1,31 @@
-# Project Charter & Completion Boundaries · 項目憲章與邊界記錄
+# Corpus scope and evidence
 
-## Scope & Completion Predicate
+## Population and units
 
-This build covers the complete post-1976 Macau statutory census plus constitutional and codified foundations:
+The local sample is the complete set of 3,481 IDs in the project's Macau census used in the 30 November 2026 screening. The selection includes repealed instruments and instruments with a single encoded language. Researchers can repeat the membership check using the public Gazette IDs, instrument numbers, dates and source links. The sample includes these four strata. [Census](data/census.tsv)
 
-1. **`MoLaw/BasicLaw.lean`**: *Basic Law of the Macau SAR* (`《中華人民共和國澳門特別行政區基本法》` / *Lei Básica da RAEM*), all `145` articles in Chinese and Portuguese.
-2. **`Gen/Shard01..64.lean`**: All `2,651` bilingual Official Gazette HTML local enactments (`LEI`, `DL`, `REGA`) + all `16` separately published major Macau Codes (`CODE`).
-3. **`Gen/Shard65..76.lean`**: All remaining `830` historical pre-handover enactments from the `3,481` local enactment census (`2` print-OCR recovered bilingual enactments `DL 52/93/M` & `LEI 3/98/M` + `828` historical unilateral Portuguese HTML enactments where no official Chinese HTML body exists).
-4. **`MoLaw/Lifecycle.lean` & `MoLaw/Bilingual.lean`**: Universal proofs for civil-law non-revival (*Código Civil* Art. 1.º, n.º 4), deferred/suspended commencement (`DL 29/91/M`), renvoi cycle unfoundedness, threshold/partition equivalence (`REGA 32/2018` Art. 12, `LEI 7/2023` Art. 31(3), `REGA 39/2022` Art. 108), deontic convergence (`REGA 17/2018` Art. 49(1)), and three-level systemic interpretation (`LEI 26/2024` `ns2` Art. 4(1)(e)).
+| Local instrument | Number |
+|---|---:|
+| SAR legislative law | 441 |
+| SAR administrative regulation | 917 |
+| Pre-handover local law | 340 |
+| Pre-handover decree-law | 1,783 |
 
-## Documented Limits & Queued Follow-Ons
+The 16 separately published code or regime bodies and the Basic Law form additional collections. For the Basic Law the structural sample covers main articles 1–145. Annexes and their amendments require their own editions and numbering. The local sample excludes executive orders and dispatches, treaties, Portuguese metropolitan legislation, national legislation applicable in Macau and the earlier historical archive outside the frozen local census. [Gazette](https://bo.dsaj.gov.mo/) · [Basic Law](https://www.al.gov.mo/zh-hant/basic-law.html)
 
-- **Consolidated Gazette HTML vs. As-Enacted Point-in-Time Snapshots**: Official Gazette HTML pages incorporate subsequent repeal markers (`**`) and republications. `tools/classify_taxonomy.py` separates post-repeal citation rot (`T2A`) and HTML heading omissions (`T3B`, e.g. *Código Civil* Chinese HTML Arts. 851 & 1399) from original legislative drafting defects (`T1`). Point-in-time per-Gazette-issue historical reconstruction across all amendment dates is queued for Phase 2.
-- **Pre-1999 Scanned-Image Chinese Translations (`416` remaining embedded-PDF files)**: While all `3,481` enactments are formalized in Lean 4 (`2,653` bilingual + `828` Portuguese-only), `416` pre-1999 enactments have embedded scanned PDF pages on their Chinese Gazette entry without machine-reliable bilingual paragraph pairs (after excluding adjacent-statute spillover in OCR triage). Their Portuguese official texts are 100% kernel-checked here.
-- **Out-of-Frame Normative Categories**: Executive orders/dispatches (`批示` / *Despachos*), pre-1976 archival Gazette scans (1850–1975), and international treaties are excluded by design from the `3,481` statutory census frame.
+## What can be observed
+
+Each local law has at least one encoded heading. Of the 3,481 local instruments, 2,653 have headings in both languages and 828 have only Portuguese headings in the release. Source availability, body extraction, bilingual paragraph alignment, and legal review answer different questions. A bilingual record establishes the presence of a heading on each side. A particular source paragraph may still lack a counterpart. [Language records and their scope](results/language-coverage.tsv)
+
+- `source_text` identifies an extraction from the registered HTML edition. The portal sometimes combines amendments or republishes earlier texts on one page.
+- `historical_ocr_excerpt` marks the two OCR-recovered pairs. The PDF hash and page lists identify the scanned original. Missing text in the transcription can cause a candidate alert.
+- `historical_print_headings_only` applies to the Portuguese Decree-Law 6/87/M. Pages 259–264 of the original supply 42 headings. The print register identifies their pages. [Transcribed coordinates](data/print-headings.tsv)
+- `language_not_encoded` marks an absent language record. The source register documents separately located Chinese prints, including the Chinese text of Law 6/87/M. The law and decree-law with that number are distinct instruments. [Source register](data/sources.tsv)
+
+## From an alert to a legal finding
+
+The kernel checks properties of the extracted structure and the hand-written rules. A source-supported finding also requires identifying the exact passage, checking its official language edition, and establishing which version governed at the relevant time. A claim of a practical effect further requires a defensible interpretation applied to concrete facts. Comparative error rates would require a defined unit, independent reviewers and an assessment of missed cases. All public tables record their units. [Classification and source reviews](docs/DEFECT_TAXONOMY.md) · [Legal case models](docs/LEGAL_MODELS.md)
+
+## Historical changes in this release
+
+The initial release used a document-wide comparison for some bilingual references, applied repeal markers found elsewhere on the same page and treated several genuine Portuguese enactments as Macau miscitation candidates. The current release compares complete target sets at each shared source coordinate and separately records specific correction and repeal events. The full 23-row review preserves the old commit and row number. [Evidence register](evidence/enactment-type-review.tsv) · [Versioned changes](evidence/reference-history.tsv)

@@ -1,16 +1,31 @@
-taxonomy_code	layer_and_attribution	count	verified_exemplars
-T1A_unilateral_or_asymmetric_dangling_ref	L1/T1 Legislative or Translation Citation Defect	1372	DL 79/92/M Art. 20(3) zh->10(2) vs pt->12(2); DL 50/91/M Art. 5(5) zh->2(2) vs pt->3(2)
-T1B_bilateral_dangling_provision_or_scope	L1/T1 Bilateral Dangling Target or Cross-Annex Scope	319	Industrial Property Code (CODE:97/99/M) Art. 302 -> Art. 236(1) (Art. 236 has no numbered paragraphs)
-T2A_post_amendment_citation_rot_candidate	L1/T2 Post-Repeal Citation Rot (Consolidated HTML)	155	Law 9/2018 Art. 30(2) -> repealed Art. 20(2) (`二**` / `2**`)
-T1C_enactment_type_miscitation	L1/T1 Enactment-Type Miscitation (Lei vs DL vs REGA)	23	Admin. Reg. 46/2021 (pt) citing `Lei n.º 58/90/M` 4 times instead of `Decreto-Lei n.º 58/90/M`
-T1D_unresolved_local_number	L1/T1 Unresolved Local Enactment Number	2	Local-format citations absent from the 3,481 enactment register
-T4A_pre_1976_historical_frame	T4 Pre-1976 Historical Enactment Boundary	108	Law 16/2008 Art. 17 citing `DL 406/1974` (Right of Assembly)
-T4B_portuguese_metropolitan_instrument	T4 Portuguese Metropolitan Enactment Boundary	129	Citations to sovereign Portuguese Acts/Decree-Laws without `/M` (e.g. `LEI 112/1991`, `DL 357/1993`)
-T1E_bilateral_hierarchy_word_defect	L1/T1 Bilateral Hierarchy-Word Misdesignation	49	Law 27/2024 (ns10) Art. 54(1) citing `上款` / `no número anterior` in Paragraph 1
-T1F_unilateral_bilingual_hierarchy_defect	L1/T1 Unilateral Bilingual Hierarchy-Word Defect	12	Commercial Code Art. 811(1) zh `上款` vs pt `artigo anterior`; Law 26/2024 (ns2) Art. 4(1)(e) & (ns4) Art. 2
-T1G_pre1999_relative_reference_anomaly	L1/T1-T3 Pre-1999 Relative Reference Anomaly	125	Historical pre-1999 decrees citing `上款`/`número anterior` at paragraph 1 or sole paragraph
-T1H_distinct_target_article_divergence	L1/Eq Bilingual Distinct-Article Citation Conflict	383	Civil Procedure Code Art. 986(3) zh->982(2) vs pt->981(2); DL 53/89/M Art. 24 zh->5 vs pt->15
-T3A_granularity_or_clause_split_asymmetry	T3 Citation Granularity or Clause-Split Asymmetry	584	One language cites `Art. X, par. Y` while the other cites `Art. X` or splits sentences differently
-T1I_mutual_article_numbering_divergence	L1/T1-T3 Mutual Article Numbering Divergence	35	Enactments with mutually non-overlapping article keys across Chinese and Portuguese HTML
-T3B_one_sided_html_heading_or_annex_omission	T3 Official Gazette HTML Missing Heading / Annex Asymmetry	175	Civil Code (CODE:39/99/M) Chinese HTML missing headings for Arts. 851 & 1399 (merged into 850 & 1398)
-T1J_duplicate_article_designations	L1/T1-T3 Duplicate Article Designations in Same Context	401	Civil Procedure Code Art. 652; Law 17/2001 Art. 11
+measure	category	unit	count
+inventory	faults-internal	language/site/target record	1707
+inventory	faults-external	language/site/target record	302
+inventory	faults-duplicates	language/duplicate article coordinate	372
+inventory	faults-relative	language/site/fault-kind record	187
+inventory	bilingual-article-divergences	instrument with article-set differences	147
+inventory	bilingual-citation-divergences	instrument with citation-set differences	970
+internal	counterpart_excerpt_or_headings_only	instrument/site/target	6
+internal	flagged_in_one_of_two_nonempty_texts	instrument/site/target	1093
+internal	historical_reference_corrected	instrument/site/target	1
+internal	missing_nonempty_counterpart	instrument/site/target	146
+internal	reference_to_repealed_subdivision	instrument/site/target	1
+internal	same_coordinate_flagged_in_both	instrument/site/target	229
+relative	counterpart_excerpt_or_headings_only	instrument/site/fault kind	1
+relative	flagged_in_one_of_two_nonempty_texts	instrument/site/fault kind	124
+relative	missing_nonempty_counterpart	instrument/site/fault kind	14
+relative	same_coordinate_flagged_in_both	instrument/site/fault kind	24
+external	historical_type_mismatch	language/site/target record	2
+external	identified_prc_constitution_outside_local_index	language/site/target record	24
+external	unresolved_in_local_index	language/site/target record	261
+external	valid_portuguese_law	language/site/target record	15
+bilingual_citations	counterpart_excerpt_or_headings_only	instrument/site	12
+bilingual_citations	different_target_articles_at_same_site	instrument/site	210
+bilingual_citations	different_target_namespaces_require_alignment	instrument/site	0
+bilingual_citations	edges_extracted_on_one_side_at_site	instrument/site	2726
+bilingual_citations	missing_nonempty_counterpart	instrument/site	0
+bilingual_citations	same_target_articles_different_subcoordinates	instrument/site	895
+review_of_40d0862	historical_type_mismatch	row in prior release's 23-row review set	2
+review_of_40d0862	print_spelling	row in prior release's 23-row review set	4
+review_of_40d0862	valid_portuguese_law	row in prior release's 23-row review set	15
+review_of_40d0862	web_tokenization	row in prior release's 23-row review set	2

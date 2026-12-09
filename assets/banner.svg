@@ -47,25 +47,25 @@
 
     <!-- Trilingual Titles -->
     <text x="0" y="48" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" fill="#FFFFFF" letter-spacing="-0.8">Lean Macau Law</text>
-    <text x="0" y="102" font-family="'PingFang HK', 'PingFang TC', 'Noto Sans CJK TC', 'Heiti TC', sans-serif" font-size="32" font-weight="700" fill="#FDE68A">澳門特別行政區法律形式化與雙語核驗</text>
-    <text x="0" y="142" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Georgia, serif" font-size="25" font-style="italic" font-weight="500" fill="#A7F3D0">O Direito da RAEM Formalizado e Verificado em Lean 4</text>
+    <text x="0" y="102" font-family="'PingFang HK', 'PingFang TC', 'Noto Sans CJK TC', 'Heiti TC', sans-serif" font-size="32" font-weight="700" fill="#FDE68A">澳門法律的條款結構與雙語核驗</text>
+    <text x="0" y="142" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Georgia, serif" font-size="25" font-style="italic" font-weight="500" fill="#A7F3D0">Estrutura e remissões da legislação de Macau em Lean 4</text>
 
     <!-- Divider -->
     <line x1="0" y1="168" x2="810" y2="168" stroke="#34D399" stroke-opacity="0.3" stroke-width="1.5"/>
 
     <!-- Metrics Strip -->
     <g transform="translate(0, 208)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
-      <text x="0" y="0" font-size="24" font-weight="800" fill="#FFFFFF">3,481/3,481</text>
-      <text x="0" y="24" font-size="13" fill="#6EE7B7">Local Enactments (100%)</text>
+      <text x="0" y="0" font-size="24" font-weight="800" fill="#FFFFFF">3,481</text>
+      <text x="0" y="24" font-size="13" fill="#6EE7B7">Local census IDs</text>
 
       <text x="218" y="0" font-size="24" font-weight="800" fill="#FFFFFF">16 Codes + BL</text>
       <text x="218" y="24" font-size="13" fill="#6EE7B7">Civil, Penal, CPC, Basic Law</text>
 
-      <text x="450" y="0" font-size="24" font-weight="800" fill="#FFFFFF">634,690 Nodes</text>
-      <text x="450" y="24" font-size="13" fill="#6EE7B7">129.9K Arts · 504.8K Subs</text>
+      <text x="450" y="0" font-size="24" font-weight="800" fill="#FFFFFF">ZH + PT</text>
+      <text x="450" y="24" font-size="13" fill="#6EE7B7">Edition coverage</text>
 
-      <text x="655" y="0" font-size="24" font-weight="800" fill="#FDE68A">30,043 Thms</text>
-      <text x="655" y="24" font-size="13" fill="#FDE68A">0 sorry · 0 axiom</text>
+      <text x="655" y="0" font-size="24" font-weight="800" fill="#FDE68A">Lean 4</text>
+      <text x="655" y="24" font-size="13" fill="#FDE68A">Kernel checks</text>
     </g>
   </g>
 </svg>

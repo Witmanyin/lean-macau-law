@@ -1,32 +1,23 @@
 #!/usr/bin/env python3
-"""
-Full-Macau Lean 4 Formalization Generator (`tools/generate.py`).
-
-Generates:
-- `MoLaw/Index.lean`: 3,482 indexed constitutional & local enactments (`BL:1/1993` + 3,481 enactments)
-- `MoLaw/BasicLaw.lean`:《澳門特別行政區基本法》/ Lei Básica da RAEM (145 articles, Chinese & Portuguese)
-- `Gen/Shard01..64.lean` & `Gen.lean`: LPT load-balanced shards across all 2,651 bilingual HTML
-  enactments + all 16 separately published major Macau Codes (2,668 bilingual pairs = 5,336 texts)
-- `results/counts.json` & `results/*.tsv`: complete machine-readable Macau audit dashboard
-"""
-
+"""Generate Lean declarations and reports from Macau Gazette structural observations."""
 import argparse
 import csv
 import gzip
+import hashlib
 import heapq
 import json
 import re
-import sys
 import unicodedata
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT_ROOT = HERE.parent
-CENSUS_ROOT = PROJECT_ROOT.parent / "macau-census"
-sys.path.insert(0, str(CENSUS_ROOT / "scope-3481" / "scan"))
-
-from patterns import FOOT, SECTION  # noqa: E402
-from provisions import INLINE_CN, INLINE_PT, chinese, decode, heading, tidy  # noqa: E402
+if __package__:
+    from .gazette_parser import FOOT, INLINE_CN, INLINE_PT, SECTION, chinese, decode, heading, tidy
+    from .structural_snapshot import load_inputs, save_inputs
+else:
+    from gazette_parser import FOOT, INLINE_CN, INLINE_PT, SECTION, chinese, decode, heading, tidy
+    from structural_snapshot import load_inputs, save_inputs
 
 LANDMARK_EXTRA = [
     ("DL", "101/99/M"),
@@ -81,7 +72,7 @@ CLOSE_QUOTES = ("”", "」", "』", "»")
 ACT_NUM = r"(?P<num>\d{1,4})(?:\s*-\s*(?P<suf>[A-Za-z]{1,2}))?\s*/\s*(?P<year>\d{2,4})(?P<m>\s*/\s*[Mm])?"
 RE_EXT_ZH = re.compile(rf"第\s*{ACT_NUM}\s*號(?P<kind>法律|法令|行政法規)")
 RE_EXT_PT = re.compile(
-    rf"\b(?P<kind>lei|decreto-lei|decreto\s+lei|dec\.-lei|regulamento\s+administrativo)"
+    rf"(?<![\w-])(?:do(?=decreto))?(?P<kind>(?:decreto|derecto|dec\.)[\s-]+lei|lei|regulamento\s+administrativo)"
     rf"\s+(?:n\s*\.\s*[oº°]\s*)?{ACT_NUM}\b",
     re.IGNORECASE,
 )
@@ -89,23 +80,19 @@ RE_BASIC_LAW_ZH = re.compile(r"澳門特別行政區基本法")
 RE_BASIC_LAW_PT = re.compile(r"\bLei\s+Básica\b", re.IGNORECASE)
 
 KIND_MAP_ZH = {"法律": "LEI", "法令": "DL", "行政法規": "REGA"}
-KIND_MAP_PT = {
-    "lei": "LEI",
-    "decreto-lei": "DL",
-    "decreto lei": "DL",
-    "dec.-lei": "DL",
-    "regulamento administrativo": "REGA",
-}
-KIND_CODE = {"BL": 1, "LEI": 2, "DL": 3, "REGA": 4, "CODE": 5}
+KIND_CODE = {"BL": 1, "LEI": 2, "DL": 3, "REGA": 4, "CODE": 5, "PRC-CONST": 6}
 
 RE_GUARD_ZH = re.compile(
-    r"號(?:法律|法令|行政法規|訓令|批示)|《[^》]+》|基本法|組織章程|修改|廢止|增加|取代|重刊"
+    r"號(?:法律|法令|行政法規|訓令|批示)|《[^》]+》|基本法|憲法|宪法|組織章程|修改|廢止|增加|取代|重刊"
 )
 RE_GUARD_PT = re.compile(
     r"\b(?:lei|decreto-lei|decreto\s+lei|dec\.-lei|regulamento\s+administrativo|portaria|"
-    r"despacho|código|estatuto|diploma|convenção|acordo|altera\w*|revoga\w*|adita\w*|republica\w*)\b",
+    r"despacho|constituição|código|estatuto|diploma|convenção|acordo|altera\w*|revoga\w*|adita\w*|republica\w*)\b",
     re.IGNORECASE,
 )
+
+# Amendments use both 第十-A條 and 第十條-A for the same article.
+CN_POST_ART_SUFFIX = re.compile(rf"第\s*({CN_DIGITS})\s*條\s*-\s*([A-Za-z]{{1,2}})(?![A-Za-z])")
 
 RE_SELF_ZH = re.compile(
     rf"本法(?:律|令|規|典)?第\s*({CN_DIGITS})(?:\s*-\s*([A-Za-z]{{1,2}}))?\s*條(?:第\s*({CN_DIGITS})\s*款)?"
@@ -137,6 +124,14 @@ RE_REL_PLURAL_ZH = re.compile(r"前數款|以上各款")
 RE_REL_SING_ZH = re.compile(r"上款")
 RE_REL_PLURAL_PT = re.compile(r"\bn(?:úmeros|\.\s*[oº°]s)\s+anteriores\b", re.IGNORECASE)
 RE_REL_SING_PT = re.compile(r"\bn(?:úmero|\.\s*[oº°])\s+anterior\b", re.IGNORECASE)
+
+PRC_CONSTITUTION = ("PRC-CONST", 1, 0, 1982, False)
+PRC_CONSTITUTION_ZH = re.compile(r"中[華华]人民共和[國国][憲宪]法")
+PRC_CONSTITUTION_PT = re.compile(r"Constituição\s+da\s+República\s+Popular\s+da\s+China", re.IGNORECASE)
+PT_ORDINALS = {s: i for i, s in enumerate(
+    "primeiro segundo terceiro quarto quinto sexto sétimo oitavo nono décimo".split(), start=1
+)}
+PT_NATURAL_PAR = re.compile(r"\bparágrafo\s+(" + "|".join(PT_ORDINALS) + r")(?=\s+do\s+artigo)", re.IGNORECASE)
 
 BASIC_LAW_ENACT = ("BL", 1, 0, 1993, False)
 
@@ -220,6 +215,8 @@ def parse_enact_tuple(tc: str, raw_num: str):
 
 def enact_to_str(e: tuple) -> str:
     tc, num, suf, yr, has_m = e
+    if tc == "PRC-CONST":
+        return "PRC-CONST:1982"
     if tc == "BL":
         return "BL:1/1993"
     suf_s = f"-{decode_alpha_suf(suf)}" if suf else ""
@@ -237,11 +234,9 @@ def lean_enact(e: tuple) -> str:
     return str(enact_to_int(e))
 
 
-def extract_host_articles(raw_bytes: bytes, lang: str, allow_restart: bool = True):
+def extract_host_articles(raw_bytes: bytes, lang: str, allow_restart: bool = True, basic_law: bool = False):
     doc = decode(raw_bytes)
     areas = doc.xpath('//*[@id="content"]') or doc.xpath("//body") or [doc]
-    if not areas:
-        return [], []
 
     host_entries = []
     external_only_texts = []
@@ -260,6 +255,12 @@ def extract_host_articles(raw_bytes: bytes, lang: str, allow_restart: bool = Tru
         if not lines:
             continue
 
+        # On the Assembly site the annexes follow art. 145 in the same DOM tree.
+        if basic_law and el.tag.startswith("h") and "145" in seen_in_ns and re.match(
+            r"^(?:附件一|anexo\s+i\b)", lines, re.IGNORECASE
+        ):
+            break
+
         opens = sum(lines.count(q) for q in OPEN_QUOTES)
         closes = sum(lines.count(q) for q in CLOSE_QUOTES)
         starts_quoted = lines.lstrip().startswith(OPEN_QUOTES)
@@ -269,9 +270,14 @@ def extract_host_articles(raw_bytes: bytes, lang: str, allow_restart: bool = Tru
             quote_depth = max(0, quote_depth + opens - closes)
             continue
 
-        inline = (INLINE_CN if lang == "cn" else INLINE_PT).match(lines)
-        cand_head = inline[1] if inline else lines
-        key = "" if starts_quoted else heading(cand_head, lang)
+        # Try the whole heading before splitting off any inline provision. A
+        # suffix like " - A" can otherwise be read as the start of body text.
+        title = re.sub(r"\s*\([^()]+\)\s*$", "", lines) if el.tag.startswith("h") else lines
+        key = "" if starts_quoted else heading(title, lang)
+        inline = None
+        if not key and not starts_quoted:
+            inline = (INLINE_CN if lang == "cn" else INLINE_PT).match(lines)
+            key = heading(inline[1], lang) if inline else ""
         if key:
             if allow_restart and key == "1" and "1" in seen_in_ns and len(seen_in_ns) >= 2:
                 ns += 1
@@ -304,20 +310,17 @@ def extract_host_articles(raw_bytes: bytes, lang: str, allow_restart: bool = Tru
     return host_entries, external_only_texts
 
 
-def build_enactment_index():
+def build_enactment_index(input_root):
     """Load `BL:1/1993` + all 3,481 canonical Macau enactments from `study/core-laws.tsv`."""
     index_list = [BASIC_LAW_ENACT]
     alias_map = {BASIC_LAW_ENACT: (BASIC_LAW_ENACT, 0)}
-    with (CENSUS_ROOT / "study" / "core-laws.tsv").open(encoding="utf-8", newline="") as f:
+    with (input_root / "study" / "core-laws.tsv").open(encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f, delimiter="\t"):
             tc = r["type_code"].strip().upper()
             et = parse_enact_tuple(tc, r["instrument_number"])
             idx = len(index_list)
             index_list.append(et)
             alias_map[et] = (et, idx)
-            if et[4]:
-                no_m = (et[0], et[1], et[2], et[3], False)
-                alias_map.setdefault(no_m, (et, idx))
     return index_list, alias_map
 
 
@@ -352,6 +355,8 @@ def parse_entries_instrument(
         art_coord = (ns_val, art_n, suf_n, 0, 0)
         sub_coords = []
         seen_subs = set()
+        lookup_aliases = set()
+        top_level_items = set()
         par_records = []
         current_p = 0
         has_sub_items = False
@@ -360,6 +365,15 @@ def parse_entries_instrument(
             if c not in seen_subs:
                 seen_subs.add(c)
                 sub_coords.append(c)
+
+        def add_item(number):
+            shortcut = (ns_val, art_n, suf_n, 0, number)
+            add_sub(shortcut)
+            if current_p:
+                lookup_aliases.add(shortcut)
+                add_sub((ns_val, art_n, suf_n, current_p, number))
+            else:
+                top_level_items.add(shortcut)
 
         for p_text in paragraphs:
             t = norm_text(p_text).strip()
@@ -374,18 +388,14 @@ def parse_entries_instrument(
                 if mi:
                     has_sub_items = True
                     inum = min(99, parse_cn_int(mi.group(1)))
-                    add_sub((ns_val, art_n, suf_n, 0, inum))
-                    if current_p:
-                        add_sub((ns_val, art_n, suf_n, current_p, inum))
+                    add_item(inum)
                     par_records.append((current_p, t))
                     continue
                 ma = RE_CN_ITEM_ALPHA.match(t)
                 if ma:
                     has_sub_items = True
                     icode = 100 + (ord(ma.group(1).lower()) - 96)
-                    add_sub((ns_val, art_n, suf_n, 0, icode))
-                    if current_p:
-                        add_sub((ns_val, art_n, suf_n, current_p, icode))
+                    add_item(icode)
                     par_records.append((current_p, t))
                     continue
             else:
@@ -399,26 +409,28 @@ def parse_entries_instrument(
                 if mi:
                     has_sub_items = True
                     inum = min(99, int(mi.group(1)))
-                    add_sub((ns_val, art_n, suf_n, 0, inum))
-                    if current_p:
-                        add_sub((ns_val, art_n, suf_n, current_p, inum))
+                    add_item(inum)
                     par_records.append((current_p, t))
                     continue
                 ma = RE_PT_ITEM_ALPHA.match(t)
                 if ma:
                     has_sub_items = True
                     icode = 100 + (ord(ma.group(1).lower()) - 96)
-                    add_sub((ns_val, art_n, suf_n, 0, icode))
-                    if current_p:
-                        add_sub((ns_val, art_n, suf_n, current_p, icode))
+                    add_item(icode)
                     par_records.append((current_p, t))
                     continue
+            if self_enact == BASIC_LAW_ENACT:
+                current_p += 1
+                add_sub((ns_val, art_n, suf_n, current_p, 0))
             par_records.append((current_p, t))
 
         par_count = sum(1 for c in sub_coords if c[3] > 0 and c[4] == 0)
         if par_count == 0 and paragraphs:
             par_count = 1
-        articles.append({"coord": art_coord, "paragraphs": par_count, "subCoords": sub_coords})
+        articles.append({
+            "coord": art_coord, "paragraphs": par_count, "subCoords": sub_coords,
+            "itemLookupAliases": sorted(lookup_aliases - top_level_items),
+        })
         art_idx = len(articles) - 1
         node_buckets.append((art_idx, [art_coord] + sub_coords))
         parsed_articles_raw.append((ns_val, art_n, suf_n, has_sub_items, par_records))
@@ -468,6 +480,9 @@ def parse_entries_instrument(
             external_refs.append((site, target_enact, idx))
 
     def scan_ext_in_text(site: tuple, raw_t: str):
+        constitution = PRC_CONSTITUTION_ZH if lang_tag == "cn" else PRC_CONSTITUTION_PT
+        if constitution.search(raw_t):
+            add_ext(site, PRC_CONSTITUTION, index_len)
         if lang_tag == "cn":
             if self_enact != BASIC_LAW_ENACT and RE_BASIC_LAW_ZH.search(raw_t):
                 add_ext(site, BASIC_LAW_ENACT, 0)
@@ -482,7 +497,7 @@ def parse_entries_instrument(
                 add_ext(site, BASIC_LAW_ENACT, 0)
             for m in RE_EXT_PT.finditer(raw_t):
                 kraw = " ".join(m.group("kind").lower().split())
-                kcode = KIND_MAP_PT[kraw]
+                kcode = "LEI" if kraw == "lei" else "REGA" if kraw.startswith("regulamento") else "DL"
                 te, tidx = canonicalize_ext_ref(
                     kcode, m.group("num"), m.group("suf"), m.group("year"), bool(m.group("m")), alias_map, index_len
                 )
@@ -499,6 +514,11 @@ def parse_entries_instrument(
             scan_ext_in_text(site, raw_t)
 
             unquoted = (RE_QUOTED_ZH if lang_tag == "cn" else RE_QUOTED_PT).sub(" ", raw_t)
+
+            if lang_tag == "cn":
+                unquoted = CN_POST_ART_SUFFIX.sub(r"第\1-\2條", unquoted)
+            else:
+                unquoted = PT_NATURAL_PAR.sub(lambda m: f"n.o {PT_ORDINALS[m[1].lower()]}", unquoted)
 
             if p_num > 0 or (not has_numbered_pars and not has_sub_items):
                 eff_p = p_num if p_num > 0 else 1
@@ -611,7 +631,9 @@ def parse_raw_instrument(
     index_len: int,
     allow_restart: bool = True,
 ):
-    entries, quoted_blocks = extract_host_articles(raw_bytes, lang_tag, allow_restart=allow_restart)
+    entries, quoted_blocks = extract_host_articles(
+        raw_bytes, lang_tag, allow_restart=allow_restart, basic_law=(self_enact == BASIC_LAW_ENACT)
+    )
     return parse_entries_instrument(
         entries, quoted_blocks, bo_id_int, bo_id_label, self_enact, lang_tag, alias_map, index_len
     )
@@ -721,75 +743,44 @@ def write_if_changed(path: Path, content: str):
         path.write_text(content, encoding="utf-8")
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--preset", choices=["full", "pilot"], default="full")
-    ap.add_argument("--shards", type=int, default=64)
-    ap.add_argument("--hist-shards", type=int, default=12)
-    args = ap.parse_args()
+def load_print_headings():
+    records = {}
+    with (PROJECT_ROOT / "data" / "print-headings.tsv").open(encoding="utf-8", newline="") as source:
+        for row in csv.DictReader(source, delimiter="\t"):
+            records.setdefault((row["bo_id"], row["lang"]), []).append(row)
+    return records
 
-    index_list, alias_map = build_enactment_index()
+
+def recover_print_headings(input_root, rows, enactment, alias_map, index_len):
+    """Read reviewed print coordinates only when the supplied PDF matches the edition."""
+    first = rows[0]
+    pdf = input_root / first["source_path"]
+    if hashlib.sha256(pdf.read_bytes()).hexdigest() != first["sha256"]:
+        raise ValueError(f"Print source digest mismatch for {first['enactment']}")
+    entries = []
+    for row in rows:
+        if row["enactment"] != enact_to_str(enactment) or row["sha256"] != first["sha256"]:
+            raise ValueError(f"Inconsistent print source for {row['enactment']}")
+        entries.extend([0, label, []] for label in row["article_headings"].split(","))
+    bo = first["bo_id"]
+    doc = parse_entries_instrument(entries, [], int(bo), bo, enactment, first["lang"], alias_map, index_len)
+    doc["edition_scope"] = "historical_print_headings_only"
+    return doc
+
+
+def load_raw_inputs(input_root: Path, preset: str):
+    index_list, alias_map = build_enactment_index(input_root)
     index_len = len(index_list)
-
-    (PROJECT_ROOT / "MoLaw").mkdir(exist_ok=True)
-    idx_chunks = []
-    for c_i in range(0, len(index_list), 128):
-        c_items = ", ".join(lean_enact(x) for x in index_list[c_i : c_i + 128])
-        idx_chunks.append((f"bucket_{c_i // 128:02d}", f"[{c_items}]"))
-    chunk_defs = "\n".join(f"def {cname} : List Nat := {cexpr}" for cname, cexpr in idx_chunks)
-    bucket_names = ", ".join(cname for cname, _ in idx_chunks)
-    write_if_changed(PROJECT_ROOT / "MoLaw" / "Index.lean",
-        "import MoLaw.Basic\n\n"
-        "/-!\n"
-        f"# MoLaw.Index: Canonical {index_len}-Enactment Macau Statutory Index (28 × 128 Buckets)\n\n"
-        "Covers《澳門特別行政區基本法》(`BL:1/1993`) + all 3,481 local enactments (`core-laws.tsv`).\n"
-        "Generated by `tools/generate.py`. Do not edit by hand.\n"
-        "-/\n\n"
-        "namespace MoLaw.Index\n"
-        "open MoLaw\n\n"
-        f"{chunk_defs}\n\n"
-        f"def macauEnactments : List (List Nat) := [{bucket_names}]\n\n"
-        f"theorem macauEnactments_buckets : macauEnactments.length = {len(idx_chunks)} := by decide\n\n"
-        "end MoLaw.Index\n",
-    )
-
-    # 1. Formalize《澳門特別行政區基本法》/ Lei Básica da RAEM into `MoLaw/BasicLaw.lean`
-    bl_zh_raw = gzip.decompress((CENSUS_ROOT / "study" / "sources" / "basic-law-zh-hant.html.gz").read_bytes())
-    bl_pt_raw = gzip.decompress((CENSUS_ROOT / "study" / "sources" / "basic-law-pt.html.gz").read_bytes())
+    bl_zh_raw = gzip.decompress((input_root / "study" / "sources" / "basic-law-zh-hant.html.gz").read_bytes())
+    bl_pt_raw = gzip.decompress((input_root / "study" / "sources" / "basic-law-pt.html.gz").read_bytes())
     bl_zh = parse_raw_instrument(
         bl_zh_raw, 19930331, "BL-1993", BASIC_LAW_ENACT, "cn", alias_map, index_len, allow_restart=False
     )
     bl_pt = parse_raw_instrument(
         bl_pt_raw, 19930331, "BL-1993", BASIC_LAW_ENACT, "pt", alias_map, index_len, allow_restart=False
     )
-    bl_block, bl_za, bl_pa, bl_zr, bl_pr = format_pair_block("basicLaw", bl_zh, bl_pt)
-    write_if_changed(PROJECT_ROOT / "MoLaw" / "BasicLaw.lean",
-        "import MoLaw.Basic\n"
-        "import MoLaw.Index\n\n"
-        "/-!\n"
-        "# MoLaw.BasicLaw:《中華人民共和國澳門特別行政區基本法》/ Lei Básica da RAEM\n\n"
-        "All 145 articles in Chinese and Portuguese verified by the Lean 4 kernel.\n"
-        "-/\n\n"
-        "set_option maxRecDepth 8192\n"
-        "set_option maxHeartbeats 0\n\n"
-        "namespace MoLaw.BasicLaw\n"
-        "open MoLaw\n\n"
-        f"{bl_block}"
-        "theorem basicLaw_zh_articles_145 : instr_basicLaw_zh.articles.length = 145 := by decide\n"
-        "theorem basicLaw_pt_articles_145 : instr_basicLaw_pt.articles.length = 145 := by decide\n\n"
-        "end MoLaw.BasicLaw\n",
-    )
-
-    write_if_changed(PROJECT_ROOT / "MoLaw.lean",
-        "import MoLaw.Basic\n"
-        "import MoLaw.Index\n"
-        "import MoLaw.BasicLaw\n"
-        "import MoLaw.Lifecycle\n"
-        "import MoLaw.Bilingual\n",
-    )
-
     # 2. Load Official Gazette HTML enactments (`access/manifest.tsv`)
-    with (CENSUS_ROOT / "access" / "manifest.tsv").open(encoding="utf-8", newline="") as f:
+    with (input_root / "access" / "manifest.tsv").open(encoding="utf-8", newline="") as f:
         man_rows = list(csv.DictReader(f, delimiter="\t"))
 
     by_bo = {}
@@ -802,7 +793,7 @@ def main():
     selected_bo_ids = []
     seen_bo = set()
 
-    if args.preset == "pilot":
+    if preset == "pilot":
         for r in man_rows:
             if r["language"] == "cn" and r["regime"] == "SAR" and r["type_code"] == "LEI":
                 bo = r["bo_id"]
@@ -835,7 +826,7 @@ def main():
         rp = by_bo[(bo, "pt")]
         et = parse_enact_tuple(rz["type_code"].strip().upper(), rz["instrument_number"])
         dz = parse_raw_instrument(
-            gzip.decompress((CENSUS_ROOT / rz["raw_path"]).read_bytes()),
+            gzip.decompress((input_root / rz["raw_path"]).read_bytes()),
             int(bo),
             bo,
             et,
@@ -845,7 +836,7 @@ def main():
             allow_restart=True,
         )
         dp = parse_raw_instrument(
-            gzip.decompress((CENSUS_ROOT / rp["raw_path"]).read_bytes()),
+            gzip.decompress((input_root / rp["raw_path"]).read_bytes()),
             int(bo),
             bo,
             et,
@@ -857,9 +848,8 @@ def main():
         bilingual_pairs.append((bo, rz["type_code"].strip().upper(), dz, dp))
 
     # 3. Load all 16 Separately Published Major Macau Codes (`scope-3481/codes/sources.tsv`)
-    code_count = 0
-    if args.preset == "full":
-        with (CENSUS_ROOT / "scope-3481" / "codes" / "sources.tsv").open(encoding="utf-8", newline="") as f:
+    if preset == "full":
+        with (input_root / "scope-3481" / "codes" / "sources.tsv").open(encoding="utf-8", newline="") as f:
             code_rows = [r for r in csv.DictReader(f, delimiter="\t") if r["role"] == "body"]
         code_by_bo = {}
         for r in code_rows:
@@ -871,7 +861,7 @@ def main():
             code_enact = ("CODE", num, suf, yr, hm)
             # Codes are single continuous article sequences (`1..2162`), do not split on chapter headings!
             dz = parse_raw_instrument(
-                gzip.decompress((CENSUS_ROOT / "scope-3481" / "codes" / rz["path"]).read_bytes()),
+                gzip.decompress((input_root / "scope-3481" / "codes" / rz["path"]).read_bytes()),
                 int(bo),
                 f"CODE-{bo}",
                 code_enact,
@@ -881,7 +871,7 @@ def main():
                 allow_restart=False,
             )
             dp = parse_raw_instrument(
-                gzip.decompress((CENSUS_ROOT / "scope-3481" / "codes" / rp["path"]).read_bytes()),
+                gzip.decompress((input_root / "scope-3481" / "codes" / rp["path"]).read_bytes()),
                 int(bo),
                 f"CODE-{bo}",
                 code_enact,
@@ -891,17 +881,13 @@ def main():
                 allow_restart=False,
             )
             bilingual_pairs.append((f"code_{bo}", "CODE", dz, dp))
-            code_count += 1
 
-    # 4. LPT Load-Balanced Sharding across `args.shards` for the primary bilingual pairs
-    #    (keeps Shard01..Shard64 deterministic and cached!), plus `Shard65..Shard76` for
-    #    the remaining 830 historical enactments (2 OCR-recovered bilingual + 828 Portuguese-only)
-    #    so 3,481 / 3,481 (100%) of the Macau local enactment census is formalized in Lean 4!
+    print_sources = load_print_headings()
     ocr_bilingual_pairs = []
     unilateral_pt_items = []
-    if args.preset == "full":
+    if preset == "full":
         ocr_by_bo = {}
-        with (CENSUS_ROOT / "access" / "ocr-article-pairs.tsv").open(encoding="utf-8", newline="") as f:
+        with (input_root / "access" / "ocr-article-pairs.tsv").open(encoding="utf-8", newline="") as f:
             for r in csv.DictReader(f, delimiter="\t"):
                 ocr_by_bo.setdefault(r["bo_id"], []).append(r)
 
@@ -916,9 +902,10 @@ def main():
             pt_entries = [[0, r["article"].strip(), [p.strip() for p in r["pt_text"].splitlines() if p.strip()]] for r in rows_ocr]
             dz = parse_entries_instrument(zh_entries, [], int(bo), bo, et, "cn", alias_map, index_len)
             dp = parse_entries_instrument(pt_entries, [], int(bo), bo, et, "pt", alias_map, index_len)
+            dz["edition_scope"] = dp["edition_scope"] = "historical_ocr_excerpt"
             ocr_bilingual_pairs.append((bo, r0["type_code"].strip().upper(), dz, dp))
 
-        with (CENSUS_ROOT / "study" / "core-laws.tsv").open(encoding="utf-8", newline="") as f:
+        with (input_root / "study" / "core-laws.tsv").open(encoding="utf-8", newline="") as f:
             core_rows = list(csv.DictReader(f, delimiter="\t"))
         for cr in core_rows:
             bo = cr["bo_id"]
@@ -930,7 +917,7 @@ def main():
                 tc_u = cr["type_code"].strip().upper()
                 et = parse_enact_tuple(tc_u, cr["instrument_number"])
                 dp = parse_raw_instrument(
-                    gzip.decompress((CENSUS_ROOT / rp["raw_path"]).read_bytes()),
+                    gzip.decompress((input_root / rp["raw_path"]).read_bytes()),
                     int(bo),
                     bo,
                     et,
@@ -939,10 +926,91 @@ def main():
                     index_len,
                     allow_restart=True,
                 )
+                if not dp["articles"] and (bo, "pt") in print_sources:
+                    dp = recover_print_headings(input_root, print_sources[(bo, "pt")], et, alias_map, index_len)
                 unilateral_pt_items.append((bo, tc_u, dp))
 
-    gen_dir = PROJECT_ROOT / "Gen"
-    gen_dir.mkdir(exist_ok=True)
+    return index_list, bl_zh, bl_pt, bilingual_pairs, ocr_bilingual_pairs, unilateral_pt_items
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Rebuild the Macau structural audit and Lean declarations.")
+    source = ap.add_mutually_exclusive_group()
+    source.add_argument("--input-root", type=Path, help="Census directory containing the frozen original sources")
+    source.add_argument("--snapshot", type=Path, help="Portable structural input (default: data/structure.jsonl.gz)")
+    ap.add_argument("--output-root", type=Path, default=PROJECT_ROOT)
+    ap.add_argument("--write-snapshot", type=Path, help="Export full raw-source observations for reproduction")
+    ap.add_argument("--preset", choices=["full", "pilot"], default="full")
+    ap.add_argument("--shards", type=int, default=64)
+    ap.add_argument("--hist-shards", type=int, default=12)
+    args = ap.parse_args()
+    if min(args.shards, args.hist_shards) < 1:
+        ap.error("Shard counts must be positive")
+    if args.write_snapshot and (not args.input_root or args.preset != "full"):
+        ap.error("--write-snapshot requires --input-root and --preset full")
+    if args.input_root:
+        inputs = load_raw_inputs(args.input_root, args.preset)
+    else:
+        if args.preset != "full":
+            ap.error("--preset pilot requires --input-root")
+        inputs = load_inputs(args.snapshot or PROJECT_ROOT / "data" / "structure.jsonl.gz")
+    if args.write_snapshot:
+        save_inputs(args.write_snapshot, *inputs)
+    index_list, bl_zh, bl_pt, bilingual_pairs, ocr_bilingual_pairs, unilateral_pt_items = inputs
+    index_len = len(index_list)
+    selected_bo_ids = [tag for tag, category, _, _ in bilingual_pairs if category != "CODE"]
+    code_count = len(bilingual_pairs) - len(selected_bo_ids)
+    output_root = args.output_root
+    (output_root / "MoLaw").mkdir(parents=True, exist_ok=True)
+    idx_chunks = []
+    for c_i in range(0, len(index_list), 128):
+        c_items = ", ".join(lean_enact(x) for x in index_list[c_i : c_i + 128])
+        idx_chunks.append((f"bucket_{c_i // 128:02d}", f"[{c_items}]"))
+    chunk_defs = "\n".join(f"def {cname} : List Nat := {cexpr}" for cname, cexpr in idx_chunks)
+    bucket_names = ", ".join(cname for cname, _ in idx_chunks)
+    write_if_changed(output_root / "MoLaw" / "Index.lean",
+        "import MoLaw.Basic\n\n"
+        "/-!\n"
+        f"# MoLaw.Index: Canonical {index_len}-Enactment Macau Statutory Index (28 × 128 Buckets)\n\n"
+        "Covers《澳門特別行政區基本法》(`BL:1/1993`) + all 3,481 local enactments (`core-laws.tsv`).\n"
+        "Generated by `tools/generate.py`. Do not edit by hand.\n"
+        "-/\n\n"
+        "namespace MoLaw.Index\n"
+        "open MoLaw\n\n"
+        f"{chunk_defs}\n\n"
+        f"def macauEnactments : List (List Nat) := [{bucket_names}]\n\n"
+        f"theorem macauEnactments_buckets : macauEnactments.length = {len(idx_chunks)} := by decide\n\n"
+        "end MoLaw.Index\n",
+    )
+
+    bl_block, bl_za, bl_pa, bl_zr, bl_pr = format_pair_block("basicLaw", bl_zh, bl_pt)
+    write_if_changed(output_root / "MoLaw" / "BasicLaw.lean",
+        "import MoLaw.Basic\n"
+        "import MoLaw.Index\n\n"
+        "/-!\n"
+        "# MoLaw.BasicLaw:《中華人民共和國澳門特別行政區基本法》/ Lei Básica da RAEM\n\n"
+        "Extracted structure and checks for 145 article entries in each language.\n"
+        "-/\n\n"
+        "set_option maxRecDepth 8192\n"
+        "set_option maxHeartbeats 0\n\n"
+        "namespace MoLaw.BasicLaw\n"
+        "open MoLaw\n\n"
+        f"{bl_block}"
+        "theorem basicLaw_zh_articles_145 : instr_basicLaw_zh.articles.length = 145 := by decide\n"
+        "theorem basicLaw_pt_articles_145 : instr_basicLaw_pt.articles.length = 145 := by decide\n\n"
+        "end MoLaw.BasicLaw\n",
+    )
+
+    write_if_changed(output_root / "MoLaw.lean",
+        "import MoLaw.Basic\n"
+        "import MoLaw.Index\n"
+        "import MoLaw.BasicLaw\n"
+        "import MoLaw.Lifecycle\n"
+        "import MoLaw.Bilingual\n",
+    )
+
+    gen_dir = output_root / "Gen"
+    gen_dir.mkdir(parents=True, exist_ok=True)
 
     num_shards = min(args.shards, max(1, len(bilingual_pairs)))
     weighted = sorted(bilingual_pairs, key=lambda item: pair_weight(item[2], item[3]), reverse=True)
@@ -984,11 +1052,18 @@ def main():
                 "|".join(coord_to_str(c) for c in only_p_art),
             ))
         if only_z_ref or only_p_ref:
+            changed_sites = {s for s, _ in only_z_ref} | {s for s, _ in only_p_ref}
+
+            def complete_at_changed_sites(doc):
+                edges = sorted({(s, t) for s, t, _ in doc["internalRefs"] if s in changed_sites})
+                return "|".join(f"{coord_to_str(s)}->{coord_to_str(t)}" for s, t in edges)
+
             all_bilingual_int_ref_diffs.append((
                 dz["code"],
                 dz["boIdStr"],
                 "|".join(f"{coord_to_str(s)}->{coord_to_str(t)}" for s, t in only_z_ref),
                 "|".join(f"{coord_to_str(s)}->{coord_to_str(t)}" for s, t in only_p_ref),
+                complete_at_changed_sites(dz), complete_at_changed_sites(dp),
             ))
 
     # Record Basic Law audit first
@@ -1086,14 +1161,14 @@ def main():
         if existing.name not in expected_files:
             existing.unlink()
 
-    (PROJECT_ROOT / "Gen.lean").write_text(
+    (output_root / "Gen.lean").write_text(
         "\n".join(f"import Gen.{s}" for s in shard_names) + "\n",
         encoding="utf-8",
     )
 
     # 5. Emit complete results/ dashboard
-    res_dir = PROJECT_ROOT / "results"
-    res_dir.mkdir(exist_ok=True)
+    res_dir = output_root / "results"
+    res_dir.mkdir(parents=True, exist_ok=True)
 
     all_pairs_full = [("basicLaw", "BL", bl_zh, bl_pt)] + bilingual_pairs + ocr_bilingual_pairs
     all_docs = []
@@ -1105,6 +1180,36 @@ def main():
 
     total_arts = sum(len(d["articles"]) for _, d in all_docs)
     total_subs = sum(sum(len(a["subCoords"]) for a in d["articles"]) for _, d in all_docs)
+    alias_count = sum(len(a["itemLookupAliases"]) for _, doc in all_docs for a in doc["articles"])
+    coverage_rows = []
+    local_nonempty = {}
+    language_counts = {lang: {"encoded": 0, "with_articles": 0, "empty": 0, "absent": 0,
+                              "articles": 0, "subdivision_coordinates": 0,
+                              "canonical_subdivision_coordinates": 0, "item_lookup_aliases": 0}
+                       for lang in ("cn", "pt")}
+    for category, doc in all_docs:
+        lang = doc["lang_tag"]
+        articles = doc["articles"]
+        n_sub = sum(len(a["subCoords"]) for a in articles)
+        n_alias = sum(len(a["itemLookupAliases"]) for a in articles)
+        n_canonical = n_sub - n_alias
+        coverage_rows.append((doc["boIdStr"], doc["code"], lang, len(articles), n_sub, n_canonical,
+                              n_alias, doc.get("edition_scope", "source_text")))
+        counts_by_lang = language_counts[lang]
+        counts_by_lang["encoded"] += 1
+        counts_by_lang["with_articles" if articles else "empty"] += 1
+        counts_by_lang["articles"] += len(articles)
+        counts_by_lang["subdivision_coordinates"] += n_sub
+        counts_by_lang["canonical_subdivision_coordinates"] += n_canonical
+        counts_by_lang["item_lookup_aliases"] += n_alias
+        if category not in {"BL", "CODE"}:
+            langs = local_nonempty.setdefault(doc["boIdStr"], set())
+            if articles:
+                langs.add(lang)
+    for bo, _, doc in unilateral_pt_items:
+        coverage_rows.append((bo, doc["code"], "cn", 0, 0, 0, 0, "language_not_encoded"))
+        language_counts["cn"]["absent"] += 1
+    coverage_rows.sort(key=lambda row: (row[1], row[0], row[2]))
     total_int_refs = sum(len(d["internalRefs"]) for _, d in all_docs)
     total_ext_refs = sum(len(d["externalRefs"]) for _, d in all_docs)
     total_rel_refs = sum(len(d["relativeRefs"]) for _, d in all_docs)
@@ -1135,19 +1240,24 @@ def main():
         "preset": args.preset,
         "macau_index_enactments": index_len,
         "census_local_enactments_total": 3481,
-        "census_local_enactments_formalized": local_enactments_covered,
+        "census_local_enactments_represented": local_enactments_covered,
         "census_coverage_rate": f"{local_enactments_covered}/3481 (100.00%)" if local_enactments_covered == 3481 else f"{local_enactments_covered}/3481",
-        "distinct_legal_instruments_formalized": 1 + local_enactments_covered + code_count,
-        "bilingual_pairs_formalized": len(all_pairs_full),
+        "distinct_legal_instruments_represented": 1 + local_enactments_covered + code_count,
+        "paired_language_records": len(all_pairs_full),
         "ocr_recovered_bilingual_pairs": len(ocr_bilingual_pairs),
-        "historical_unilateral_pt_formalized": len(unilateral_pt_items),
-        "language_instruments_formalized": len(all_docs),
+        "historical_unilateral_pt_records": len(unilateral_pt_items),
+        "language_records_encoded": len(all_docs),
         "breakdown_by_category": by_cat,
         "separately_published_codes_included": code_count,
         "basic_law_articles_each_language": 145,
         "shards": len(shard_names),
         "articles_encoded": total_arts,
-        "subdivisions_encoded": total_subs,
+        "subdivision_coordinates_encoded": total_subs,
+        "canonical_subdivision_coordinates": total_subs - alias_count,
+        "item_lookup_aliases": alias_count,
+        "local_with_any_article": sum(bool(langs) for langs in local_nonempty.values()),
+        "local_with_articles_in_both_languages": sum(len(langs) == 2 for langs in local_nonempty.values()),
+        "by_language": language_counts,
         "cross_references_checked": {
             "total": total_int_refs + total_ext_refs + total_rel_refs,
             "internal": total_int_refs,
@@ -1172,12 +1282,17 @@ def main():
             w.writerow(header)
             w.writerows(rows_data)
 
+    write_tsv("language-coverage.tsv", ["bo_id", "code", "lang", "articles", "subdivision_coordinates",
+                                       "canonical_subdivision_coordinates", "item_lookup_aliases", "edition_scope"],
+              coverage_rows)
     write_tsv("faults-internal.tsv", ["code", "bo_id", "lang", "site", "dangling_target"], all_int_faults)
     write_tsv("faults-external.tsv", ["code", "bo_id", "lang", "site", "unindexed_target"], all_ext_faults)
     write_tsv("faults-duplicates.tsv", ["code", "bo_id", "lang", "duplicate_article"], all_dup_faults)
     write_tsv("faults-relative.tsv", ["code", "bo_id", "lang", "site", "fault_kind"], all_rel_faults)
     write_tsv("bilingual-article-divergences.tsv", ["code", "bo_id", "only_in_zh", "only_in_pt"], all_bilingual_art_diffs)
-    write_tsv("bilingual-citation-divergences.tsv", ["code", "bo_id", "only_in_zh", "only_in_pt"], all_bilingual_int_ref_diffs)
+    write_tsv("bilingual-citation-divergences.tsv", ["code", "bo_id", "only_in_zh", "only_in_pt",
+                                                    "all_at_diff_sites_zh", "all_at_diff_sites_pt"],
+              all_bilingual_int_ref_diffs)
 
     print(json.dumps(counts, indent=2, ensure_ascii=False))
 
