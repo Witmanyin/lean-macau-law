@@ -32,7 +32,7 @@ The verifier compares census membership, the source register, per-language cover
 
 ## Verify an original source
 
-The source register includes stable IDs, the actual source URL, the SHA-256 digest of the source bytes and, where relevant, PDF page locators. For gzipped local HTML, the digest is calculated after decompression. A hash mismatch on a live site shows its current response differs from the frozen file. The following commands check a code's Chinese HTML, re-extract its full structural record, and check the original Portuguese print supplying a decree's headings. They contact the listed official source.
+The source register includes stable IDs, the actual source URL, the SHA-256 digest of the source bytes and, where relevant, PDF page locators. For gzipped local HTML, the digest is calculated after decompression. A hash mismatch on a live site shows its current response differs from the frozen file. The following commands check a code's Chinese HTML, re-extract its full structural record, and check the original Portuguese print supplying a decree's headings. They contact the listed official source. The command reports the digest and, with `--reparse`, the outcome of a separate comparison of the coordinates and citation edges. A changed digest gives a nonzero exit code even when the structure matches. For example, on 9 December 2026 the live Portuguese Basic Law page had different bytes from the archived HTML, but re-extraction reproduced every published structural observation.
 
 ```sh
 python -B tools/source_register.py check CODE-17571 cn --kind code_html --reparse

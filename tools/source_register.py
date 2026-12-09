@@ -133,9 +133,10 @@ def check_source(ident, lang, root, kind, reparse=False):
         actual = hashlib.sha256(raw).hexdigest()
         print("expected", r["sha256"], "observed", actual)
         agrees = actual == r["sha256"]
-        if reparse and agrees:
-            agrees = compare_html(ident, lang, raw)
-            print("Re-extracted all structural observations", "match" if agrees else "differ")
+        if reparse:
+            structure_agrees = compare_html(ident, lang, raw)
+            print("Re-extracted structural observations:", "match" if structure_agrees else "differ")
+            agrees = agrees and structure_agrees
         match &= agrees
     return match
 
@@ -152,7 +153,7 @@ def main():
     audit.add_argument("--kind")
     audit.add_argument("--input-root", type=Path)
     audit.add_argument("--reparse", action="store_true",
-                       help="After digest verification, compare all re-extracted HTML observations")
+                       help="Report both byte identity and agreement of all re-extracted HTML observations")
     args = ap.parse_args()
     if args.command == "check" and args.reparse and args.kind not in {"local_html_entry","basic_law_html","code_html"}:
         ap.error("--reparse requires a single HTML --kind")
