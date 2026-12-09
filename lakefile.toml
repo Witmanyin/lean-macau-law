@@ -1,0 +1,9 @@
+name = "lean-macau-law"
+version = "0.1.0"
+defaultTargets = ["MoLaw", "Gen"]
+
+[[lean_lib]]
+name = "MoLaw"
+
+[[lean_lib]]
+name = "Gen"

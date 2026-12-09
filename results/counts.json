@@ -1,0 +1,69 @@
+{
+  "preset": "full",
+  "macau_index_enactments": 3482,
+  "census_local_enactments_total": 3481,
+  "census_local_enactments_formalized": 3481,
+  "census_coverage_rate": "3481/3481 (100.00%)",
+  "distinct_legal_instruments_formalized": 3498,
+  "bilingual_pairs_formalized": 2670,
+  "ocr_recovered_bilingual_pairs": 2,
+  "historical_unilateral_pt_formalized": 828,
+  "language_instruments_formalized": 6168,
+  "breakdown_by_category": {
+    "BL": {
+      "bilingual_pairs": 1,
+      "unilateral_pt": 0,
+      "language_texts": 2,
+      "articles": 290,
+      "subdivisions": 14
+    },
+    "DL": {
+      "bilingual_pairs": 1065,
+      "unilateral_pt": 718,
+      "language_texts": 2848,
+      "articles": 45672,
+      "subdivisions": 158934
+    },
+    "LEI": {
+      "bilingual_pairs": 671,
+      "unilateral_pt": 110,
+      "language_texts": 1452,
+      "articles": 37375,
+      "subdivisions": 147804
+    },
+    "REGA": {
+      "bilingual_pairs": 917,
+      "unilateral_pt": 0,
+      "language_texts": 1834,
+      "articles": 31641,
+      "subdivisions": 149373
+    },
+    "CODE": {
+      "bilingual_pairs": 16,
+      "unilateral_pt": 0,
+      "language_texts": 32,
+      "articles": 14935,
+      "subdivisions": 48652
+    }
+  },
+  "separately_published_codes_included": 16,
+  "basic_law_articles_each_language": 145,
+  "shards": 76,
+  "articles_encoded": 129913,
+  "subdivisions_encoded": 504777,
+  "cross_references_checked": {
+    "total": 73490,
+    "internal": 25232,
+    "external": 20899,
+    "relative": 27359
+  },
+  "kernel_theorems_generated": 30015,
+  "audit_findings": {
+    "dangling_internal_refs": 1846,
+    "unindexed_external_refs": 262,
+    "duplicate_article_designations": 401,
+    "out_of_bounds_relative_refs": 186,
+    "bilingual_article_structure_divergences": 210,
+    "bilingual_internal_citation_divergences": 967
+  }
+}

@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Lean Macau Law · 澳門法律形式化驗證 · O Direito de Macau em Lean 4">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#03261E"/>
+      <stop offset="55%" stop-color="#064E3B"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FEF08A"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#10B981" stroke-opacity="0.08" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1280" height="420" rx="20" fill="url(#bgGrad)"/>
+  <rect width="1280" height="420" rx="20" fill="url(#grid)"/>
+  <rect x="12" y="12" width="1256" height="396" rx="14" fill="none" stroke="#10B981" stroke-opacity="0.28" stroke-width="1.5"/>
+
+  <!-- Left Emblem: Geometric Macau Lotus & Proof Turnstile -->
+  <g transform="translate(88, 76)">
+    <rect x="0" y="0" width="248" height="268" rx="36" fill="#022C22" fill-opacity="0.72" stroke="#34D399" stroke-opacity="0.45" stroke-width="2"/>
+    <!-- 5 Stars -->
+    <circle cx="124" cy="40" r="6.5" fill="url(#goldGrad)"/>
+    <circle cx="92" cy="48" r="4.6" fill="url(#goldGrad)"/>
+    <circle cx="156" cy="48" r="4.6" fill="url(#goldGrad)"/>
+    <circle cx="67" cy="64" r="3.8" fill="url(#goldGrad)"/>
+    <circle cx="181" cy="64" r="3.8" fill="url(#goldGrad)"/>
+    <!-- Three Lotus Petals -->
+    <path d="M124 62 C99 95, 99 138, 124 168 C149 138, 149 95, 124 62 Z" fill="#FFFFFF"/>
+    <path d="M118 166 C76 160, 50 127, 59 93 C86 103, 107 130, 118 166 Z" fill="#D1FAE5" opacity="0.95"/>
+    <path d="M130 166 C172 160, 198 127, 189 93 C162 103, 141 130, 130 166 Z" fill="#D1FAE5" opacity="0.95"/>
+    <!-- Governor Nobre de Carvalho Bridge Arc -->
+    <path d="M46 188 Q124 162 202 188" fill="none" stroke="url(#goldGrad)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M64 204 Q124 188 184 204" fill="none" stroke="#34D399" stroke-width="3" stroke-linecap="round" opacity="0.8"/>
+    <!-- Formal Logic Signature: ⊢ Ref · Status · Eq -->
+    <text x="124" y="242" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="17" font-weight="700" fill="#A7F3D0">⊢ Ref · Status · Eq</text>
+  </g>
+
+  <!-- Right Typography Block -->
+  <g transform="translate(384, 108)">
+    <!-- Pill badge -->
+    <rect x="0" y="-26" width="330" height="30" rx="15" fill="#065F46" stroke="#34D399" stroke-opacity="0.5" stroke-width="1"/>
+    <text x="165" y="-6" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13.5" font-weight="600" fill="#ECFDF5" letter-spacing="0.8">LEAN 4 KERNEL · ZH-MO / PT-MO</text>
+
+    <!-- Trilingual Titles -->
+    <text x="0" y="48" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" fill="#FFFFFF" letter-spacing="-0.8">Lean Macau Law</text>
+    <text x="0" y="102" font-family="'PingFang HK', 'PingFang TC', 'Noto Sans CJK TC', 'Heiti TC', sans-serif" font-size="32" font-weight="700" fill="#FDE68A">澳門特別行政區法律形式化與雙語核驗</text>
+    <text x="0" y="142" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Georgia, serif" font-size="25" font-style="italic" font-weight="500" fill="#A7F3D0">O Direito da RAEM Formalizado e Verificado em Lean 4</text>
+
+    <!-- Divider -->
+    <line x1="0" y1="168" x2="810" y2="168" stroke="#34D399" stroke-opacity="0.3" stroke-width="1.5"/>
+
+    <!-- Metrics Strip -->
+    <g transform="translate(0, 208)" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+      <text x="0" y="0" font-size="24" font-weight="800" fill="#FFFFFF">3,481/3,481</text>
+      <text x="0" y="24" font-size="13" fill="#6EE7B7">Local Enactments (100%)</text>
+
+      <text x="218" y="0" font-size="24" font-weight="800" fill="#FFFFFF">16 Codes + BL</text>
+      <text x="218" y="24" font-size="13" fill="#6EE7B7">Civil, Penal, CPC, Basic Law</text>
+
+      <text x="450" y="0" font-size="24" font-weight="800" fill="#FFFFFF">634,690 Nodes</text>
+      <text x="450" y="24" font-size="13" fill="#6EE7B7">129.9K Arts · 504.8K Subs</text>
+
+      <text x="655" y="0" font-size="24" font-weight="800" fill="#FDE68A">30,043 Thms</text>
+      <text x="655" y="24" font-size="13" fill="#FDE68A">0 sorry · 0 axiom</text>
+    </g>
+  </g>
+</svg>
